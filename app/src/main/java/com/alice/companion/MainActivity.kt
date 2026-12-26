@@ -110,6 +110,38 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
+        fun postCompatApi(endpoint: String, apiKey: String, payloadJson: String, callbackId: String) {
+            ioScope.launch {
+                try {
+                    val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 20000
+                        readTimeout = 30000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                        setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+                    }
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payloadJson) }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val body = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                    conn.disconnect()
+
+                    val jsRes = JSONObject.quote(body)
+                    val jsErr = if (code in 200..299) "null" else JSONObject.quote("HTTP $code: ${body.take(180)}")
+                    runOnUiThread {
+                        webView.evaluateJavascript("window.onNativeApiResult(${JSONObject.quote(callbackId)}, $jsRes, $jsErr);", null)
+                    }
+                } catch (e: Exception) {
+                    val jsErr = JSONObject.quote(e.message ?: "Network Error")
+                    runOnUiThread {
+                        webView.evaluateJavascript("window.onNativeApiResult(${JSONObject.quote(callbackId)}, null, $jsErr);", null)
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun postGeminiApi(apiKey: String, model: String, payloadJson: String, callbackId: String) {
             ioScope.launch {
                 val key = apiKey.trim()

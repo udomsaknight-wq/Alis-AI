@@ -381,16 +381,19 @@
       </div>
 
       <div class="field">
-        <label>Gemini API Key (ฟรีจาก Google AI Studio)</label>
-        <input id="cfgKey" type="password" placeholder="AQ.Ab8... หรือ AIzaSy...">
-        <div class="hint">คีย์จะเก็บไว้ในโทรศัพท์ของคุณเท่านั้น เพื่อให้คุยและถามอะไรก็ได้กับอลิสได้ไม่จำกัดเรื่อง</div>
+        <label>API Key ฟรี (แนะนำ Groq — ฟรี 100% ไม่ต้องผูกบัตร!)</label>
+        <input id="cfgKey" type="password" placeholder="วางคีย์ gsk_... (Groq) หรือ sk-or-... หรือ AQ./AIza">
+        <div class="hint">ระบบจะตรวจจับให้อัตโนมัติ:<br>• <b>gsk_...</b> = Groq API (ฟรี ไม่ต้องใช้บัตรเครดิต)<br>• <b>sk-or-...</b> = OpenRouter ฟรี<br>• <b>AQ. / AIza...</b> = Google Gemini API</div>
       </div>
 
       <div class="field">
-        <label>โมเดล AI</label>
+        <label>โหมดโมเดล AI</label>
         <select id="cfgModel">
-          <option value="gemini-2.5-flash">Gemini 2.5 Flash (ตอบไว เป็นธรรมชาติ — แนะนำ)</option>
-          <option value="gemini-2.5-pro">Gemini 2.5 Pro (ตอบละเอียดเชิงลึก)</option>
+          <option value="auto">อัตโนมัติตามคีย์ที่วาง (แนะนำ)</option>
+          <option value="openai/gpt-oss-120b">Groq: GPT-OSS 120B (ฟรี ฉลาดมาก)</option>
+          <option value="openai/gpt-oss-20b">Groq: GPT-OSS 20B (ฟรี ตอบเร็วสุดๆ)</option>
+          <option value="openrouter/free">OpenRouter: Free Auto</option>
+          <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
         </select>
       </div>
 
@@ -424,7 +427,7 @@
   let cfg = {
     userName: 'คุณอุดมศักดิ์',
     apiKey: '',
-    model: 'gemini-2.5-flash',
+    model: 'auto',
     voiceOn: true,
     rate: 1.0,
     pitch: 1.12
@@ -623,11 +626,63 @@
     return merged.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
   }
 
+  function detectProvider(key) {
+    const k = (key || '').trim();
+    if (k.startsWith('gsk_')) return 'groq';
+    if (k.startsWith('sk-or-')) return 'openrouter';
+    return 'gemini';
+  }
+
+  function buildOpenAiMessages(sysPrompt, latestText) {
+    const msgs = [{ role: 'system', content: sysPrompt }];
+    const recent = chats.slice(-12).filter(m => m.text && !m.text.startsWith('อลิสยังเชื่อมต่อ'));
+    for (const m of recent) {
+      msgs.push({ role: m.sender === 'alice' ? 'assistant' : 'user', content: m.text });
+    }
+    if (msgs[msgs.length - 1].role !== 'user') {
+      msgs.push({ role: 'user', content: latestText });
+    }
+    return msgs;
+  }
+
+  async function callCompatApi(endpoint, key, model, messages) {
+    const payload = { model, messages, temperature: 0.75, max_tokens: 800 };
+    if (isNative && AndroidNative.postCompatApi) {
+      return new Promise((resolve) => {
+        const id = 'c_' + Date.now();
+        callbacks[id] = (resJson, errMsg) => {
+          if (errMsg) { resolve({ ok: false, error: errMsg }); return; }
+          try {
+            const d = JSON.parse(resJson);
+            const txt = d?.choices?.[0]?.message?.content;
+            if (txt) resolve({ ok: true, text: txt });
+            else resolve({ ok: false, error: d?.error?.message || 'ไม่ได้รับข้อความตอบกลับ' });
+          } catch (e) { resolve({ ok: false, error: 'อ่านคำตอบไม่สำเร็จ' }); }
+        };
+        AndroidNative.postCompatApi(endpoint, key.trim(), JSON.stringify(payload), id);
+      });
+    }
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key.trim() },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.choices?.[0]?.message?.content) {
+        return { ok: true, text: data.choices[0].message.content };
+      }
+      return { ok: false, error: data?.error?.message || ('HTTP ' + res.status) };
+    } catch (e) {
+      return { ok: false, error: 'หน้าพรีวิวนี้บล็อกการเชื่อม API ภายนอก แต่จะใช้งานได้ปกติบนแอป Android APK ค่ะ' };
+    }
+  }
+
   async function sendMsg(text) {
     addMsg('user', text);
 
     if (!cfg.apiKey || cfg.apiKey.trim().length < 10) {
-      const reply = `อลิสได้ยินแล้วค่ะ ${cfg.userName} 😊 ตอนนี้อลิสยังไม่ได้ใส่ Gemini API Key เลยยังตอบคำถามลึกๆ ไม่ได้ ลองแตะที่ปุ่มฟันเฟือง ⚙️ มุมขวาบนแล้ววางคีย์จาก Google AI Studio นะคะ แล้วเราจะคุยกันได้ทุกเรื่องเลยค่ะ`;
+      const reply = `อลิสได้ยินแล้วค่ะ ${cfg.userName} 😊 ตอนนี้อลิสยังไม่ได้ใส่ API Key ฟรีเลย แตะที่ปุ่มฟันเฟือง ⚙️ มุมขวาบนแล้ววางคีย์ Groq ฟรี (gsk_...) ที่ไม่ต้องใช้บัตรเครดิตนะคะ แล้วเราจะคุยกันได้ทุกเรื่องเลยค่ะ`;
       addMsg('alice', reply);
       speak(reply);
       return;
@@ -636,6 +691,35 @@
     setStatus('อลิสกำลังคิดคำตอบ...', true);
     const sysPrompt = `คุณชื่อ "อลิส" (Alice) เป็นเพื่อนคุย AI ส่วนตัวที่อบอุ่น จริงใจ เป็นกันเอง ฉลาด และรับฟังเก่ง ของ "${cfg.userName}" พูดภาษาไทยอย่างเป็นธรรมชาติ ใช้คำลงท้ายสุภาพน่ารักแบบเพื่อนสนิท (ค่ะ / นะคะ) ตอบได้ทุกเรื่องที่ผู้ใช้สงสัย ทั้งเรื่องทั่วไป ความรู้รอบตัว คำปรึกษา หรือคุยเล่นคลายเหงา ตอบกระชับ อ่านสบาย ฟังแล้วรู้สึกอบอุ่น ไม่พูดเหมือนหุ่นยนต์`;
 
+    const prov = detectProvider(cfg.apiKey);
+
+    if (prov === 'groq') {
+      const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+      const msgs = buildOpenAiMessages(sysPrompt, text);
+      const preferred = (cfg.model && cfg.model.startsWith('openai/')) ? cfg.model : 'openai/gpt-oss-120b';
+      let r = await callCompatApi(endpoint, cfg.apiKey, preferred, msgs);
+      if (!r.ok && preferred !== 'openai/gpt-oss-20b') {
+        r = await callCompatApi(endpoint, cfg.apiKey, 'openai/gpt-oss-20b', msgs);
+      }
+      setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+      if (!r.ok) { addMsg('alice', `อลิสยังเชื่อมต่อ Groq ไม่สำเร็จค่ะ: ${r.error}`); return; }
+      addMsg('alice', r.text);
+      speak(r.text);
+      return;
+    }
+
+    if (prov === 'openrouter') {
+      const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+      const msgs = buildOpenAiMessages(sysPrompt, text);
+      const r = await callCompatApi(endpoint, cfg.apiKey, 'openrouter/free', msgs);
+      setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+      if (!r.ok) { addMsg('alice', `อลิสยังเชื่อมต่อ OpenRouter ไม่สำเร็จค่ะ: ${r.error}`); return; }
+      addMsg('alice', r.text);
+      speak(r.text);
+      return;
+    }
+
+    const gModel = (cfg.model && cfg.model.startsWith('gemini')) ? cfg.model : 'gemini-2.5-flash';
     const payload = {
       system_instruction: { parts: [{ text: sysPrompt }] },
       contents: buildContents(text)
@@ -646,7 +730,7 @@
       callbacks[id] = (resJson, errMsg) => {
         setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
         if (errMsg) {
-          addMsg('alice', `อลิสยังเชื่อมต่อ AI ไม่สำเร็จค่ะ (${errMsg}) ลองเช็คการเปิดใช้งาน Gemini API หรือตรวจสอบคีย์ที่ปุ่ม ⚙️ ดูนะคะ`);
+          addMsg('alice', `อลิสยังเชื่อมต่อ AI ไม่สำเร็จค่ะ (${errMsg}) แนะนำลองใช้คีย์ Groq ฟรี (gsk_...) ไม่ต้องผูกบัตรเครดิตนะคะ`);
           return;
         }
         try {
@@ -658,11 +742,11 @@
           addMsg('alice', 'อลิสอ่านคำตอบไม่ได้ชั่วคราวค่ะ ลองส่งใหม่อีกครั้งนะคะ');
         }
       };
-      AndroidNative.postGeminiApi(cfg.apiKey, cfg.model, JSON.stringify(payload), id);
+      AndroidNative.postGeminiApi(cfg.apiKey, gModel, JSON.stringify(payload), id);
       return;
     }
 
-    const r = await callGeminiWeb(cfg.apiKey, cfg.model, payload);
+    const r = await callGeminiWeb(cfg.apiKey, gModel, payload);
     setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
     if (!r.ok) {
       addMsg('alice', `อลิสยังเชื่อมต่อ AI ไม่สำเร็จค่ะ: ${r.error}`);
@@ -699,20 +783,31 @@
   async function testApi() {
     const out = document.getElementById('testOut');
     const key = document.getElementById('cfgKey').value.trim();
-    const model = document.getElementById('cfgModel').value;
-    if (!key) { out.textContent = '⚠️ กรุณาวาง Gemini API Key ก่อนค่ะ'; return; }
+    if (!key) { out.textContent = '⚠️ กรุณาวาง API Key ก่อนค่ะ'; return; }
     out.textContent = '⏳ กำลังทดสอบเชื่อมต่อ...';
-    const payload = { contents: [{ role: 'user', parts: [{ text: 'สวัสดี' }] }] };
+    const prov = detectProvider(key);
 
+    if (prov === 'groq') {
+      const r = await callCompatApi('https://api.groq.com/openai/v1/chat/completions', key, 'openai/gpt-oss-120b', [{ role: 'user', content: 'สวัสดี' }]);
+      out.textContent = r.ok ? '✅ เชื่อมต่อ Groq ฟรีสำเร็จ! กด "บันทึก" แล้วคุยกับอลิสได้เลยค่ะ' : '❌ ' + r.error;
+      return;
+    }
+    if (prov === 'openrouter') {
+      const r = await callCompatApi('https://openrouter.ai/api/v1/chat/completions', key, 'openrouter/free', [{ role: 'user', content: 'สวัสดี' }]);
+      out.textContent = r.ok ? '✅ เชื่อมต่อ OpenRouter ฟรีสำเร็จ! กด "บันทึก" แล้วคุยกับอลิสได้เลยค่ะ' : '❌ ' + r.error;
+      return;
+    }
+
+    const payload = { contents: [{ role: 'user', parts: [{ text: 'สวัสดี' }] }] };
     if (isNative && AndroidNative.postGeminiApi) {
       const id = 't_' + Date.now();
       callbacks[id] = (res, err) => {
-        out.textContent = err ? '❌ ' + err : '✅ เชื่อมต่อสำเร็จ! กด "บันทึก" แล้วคุยกับอลิสได้เลยค่ะ';
+        out.textContent = err ? '❌ ' + err : '✅ เชื่อมต่อ Gemini สำเร็จ! กด "บันทึก" แล้วคุยกับอลิสได้เลยค่ะ';
       };
-      AndroidNative.postGeminiApi(key, model, JSON.stringify(payload), id);
+      AndroidNative.postGeminiApi(key, 'gemini-2.5-flash', JSON.stringify(payload), id);
     } else {
-      const r = await callGeminiWeb(key, model, payload);
-      out.textContent = r.ok ? '✅ เชื่อมต่อสำเร็จ! กด "บันทึก" แล้วคุยกับอลิสได้เลยค่ะ' : '⚠️ ' + r.error;
+      const r = await callGeminiWeb(key, 'gemini-2.5-flash', payload);
+      out.textContent = r.ok ? '✅ เชื่อมต่อ Gemini สำเร็จ! กด "บันทึก" แล้วคุยกับอลิสได้เลยค่ะ' : '⚠️ ' + r.error;
     }
   }
 
