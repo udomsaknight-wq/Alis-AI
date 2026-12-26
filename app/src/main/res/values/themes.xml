@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Alice" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#0f1020</item>
+        <item name="android:navigationBarColor">#181a30</item>
+        <item name="android:windowBackground">#0f1020</item>
+    </style>
+</resources>

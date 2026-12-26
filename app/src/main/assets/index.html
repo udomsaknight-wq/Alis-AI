@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>อลิส — เพื่อนคุย AI ส่วนตัว</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1020;
+    --bg-surface: #181a30;
+    --bg-bubble-ai: #1f2240;
+    --bg-bubble-user: linear-gradient(135deg, #6366f1, #ec4899);
+    --accent: #a78bfa;
+    --accent-pink: #f472b6;
+    --text: #f3f4ff;
+    --muted: #9ca3c7;
+    --border: rgba(167, 139, 250, 0.22);
+    --green: #34d399;
+    --red: #fb7185;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    background: #090a14;
+    color: var(--text);
+    font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow: hidden;
+  }
+
+  /* Full-screen on Android; centered phone frame on desktop preview */
+  .phone-shell {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    background: radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.18), transparent 45%), var(--bg);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  @media (min-width: 520px) {
+    .phone-shell {
+      height: calc(100vh - 24px);
+      margin-top: 12px;
+      border-radius: 26px;
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    background: rgba(24, 26, 48, 0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+
+  .alice-profile {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+
+  .alice-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fbcfe8, #a78bfa 55%, #4f46e5 100%);
+    box-shadow: 0 0 18px rgba(167, 139, 250, 0.55);
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    position: relative;
+    transition: transform 0.25s ease;
+  }
+  .alice-avatar.active {
+    animation: gentlePulse 1.4s ease-in-out infinite;
+  }
+  @keyframes gentlePulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(167, 139, 250, 0.55); }
+    50% { transform: scale(1.08); box-shadow: 0 0 28px rgba(244, 114, 182, 0.85); }
+  }
+
+  .alice-name { font-size: 16px; font-weight: 600; color: #fff; }
+  .alice-status {
+    font-size: 11.5px;
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  .header-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(167, 139, 250, 0.1);
+    color: var(--text);
+    font-size: 17px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: background 0.18s;
+  }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn.muted { opacity: 0.55; }
+
+  /* Chat Area */
+  .chat-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+
+  .msg-row {
+    display: flex;
+    flex-direction: column;
+    max-width: 84%;
+    animation: fadeUp 0.2s ease;
+  }
+  .msg-row.alice { align-self: flex-start; }
+  .msg-row.user { align-self: flex-end; align-items: flex-end; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .bubble {
+    padding: 11px 14px;
+    border-radius: 18px;
+    font-size: 14.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg-row.alice .bubble {
+    background: var(--bg-bubble-ai);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 5px;
+    color: var(--text);
+  }
+  .msg-row.user .bubble {
+    background: var(--bg-bubble-user);
+    border-bottom-right-radius: 5px;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
+  }
+
+  .msg-time {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 4px;
+    padding: 0 4px;
+  }
+
+  /* Quick starter pills */
+  .starter-bar {
+    display: flex;
+    gap: 7px;
+    padding: 6px 14px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .starter-bar::-webkit-scrollbar { display: none; }
+
+  .pill {
+    flex-shrink: 0;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(167, 139, 250, 0.1);
+    color: #e0d7ff;
+    font-family: 'Prompt', sans-serif;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .pill:active { background: rgba(167, 139, 250, 0.25); }
+
+  /* Bottom Input Bar */
+  .input-dock {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: rgba(24, 26, 48, 0.94);
+    border-top: 1px solid var(--border);
+  }
+
+  .mic-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #8b5cf6, #ec4899);
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 16px rgba(236, 72, 153, 0.35);
+    transition: transform 0.15s;
+  }
+  .mic-btn.listening {
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    animation: gentlePulse 0.9s infinite;
+  }
+  .mic-btn:active { transform: scale(0.93); }
+
+  .text-inp {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 11px 15px;
+    color: var(--text);
+    font-family: 'Prompt', sans-serif;
+    font-size: 14.5px;
+    outline: none;
+  }
+  .text-inp:focus { border-color: var(--accent); }
+
+  .send-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(167, 139, 250, 0.2);
+    color: var(--accent);
+    font-size: 18px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+  }
+  .send-btn:active { background: rgba(167, 139, 250, 0.38); }
+
+  /* Settings Modal */
+  .modal-bg {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 6, 14, 0.78);
+    backdrop-filter: blur(6px);
+    z-index: 30;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+
+  .sheet {
+    width: 100%;
+    max-height: 88%;
+    overflow-y: auto;
+    background: #17192e;
+    border-top-left-radius: 22px;
+    border-top-right-radius: 22px;
+    border-top: 1px solid var(--border);
+    padding: 18px 18px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sheet-title { font-size: 16px; font-weight: 600; color: #fff; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12.5px; color: var(--accent); }
+  .field input, .field select {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: 'Prompt', sans-serif;
+    font-size: 14px;
+    outline: none;
+  }
+  .field select option { background: #17192e; color: #fff; }
+  .hint { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    flex: 1;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(167, 139, 250, 0.14);
+    color: var(--text);
+    font-family: 'Prompt', sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: center;
+  }
+  .btn.primary {
+    background: linear-gradient(135deg, #6366f1, #ec4899);
+    border: none;
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn.danger { border-color: rgba(251, 113, 133, 0.45); color: var(--red); background: rgba(251, 113, 133, 0.1); }
+</style>
+</head>
+<body>
+<div class="phone-shell">
+  <!-- Header -->
+  <header class="header">
+    <div class="alice-profile">
+      <div class="alice-avatar" id="aliceAvatar">✨</div>
+      <div>
+        <div class="alice-name">อลิส</div>
+        <div class="alice-status"><span class="status-dot"></span><span id="statusText">เพื่อนคุยของคุณ • พร้อมคุยเสมอ</span></div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnVoice" onclick="toggleVoice()" title="เปิด/ปิดเสียงอลิส">🔊</button>
+      <button class="icon-btn" onclick="openSettings(true)" title="ตั้งค่า">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Chat Messages -->
+  <main class="chat-body" id="chatBody"></main>
+
+  <!-- Quick Conversation Starters -->
+  <div class="starter-bar">
+    <button class="pill" onclick="sendMsg('สวัสดีอลิส วันนี้คุยเป็นเพื่อนหน่อยนะ')">👋 คุยเป็นเพื่อนหน่อย</button>
+    <button class="pill" onclick="sendMsg('วันนี้เหนื่อยจัง ขอคำให้กำลังใจหน่อย')">💛 ขอกำลังใจหน่อย</button>
+    <button class="pill" onclick="sendMsg('เล่าเกร็ดความรู้สนุกๆ ให้ฟังหน่อย')">💡 เกร็ดความรู้สนุกๆ</button>
+    <button class="pill" onclick="sendMsg('ช่วยแนะนำเมนูอาหารอร่อยๆ วันนี้หน่อย')">🍜 แนะนำเมนูวันนี้</button>
+  </div>
+
+  <!-- Input Dock -->
+  <footer class="input-dock">
+    <button class="mic-btn" id="micBtn" onclick="startListening()" title="แตะเพื่อพูดกับอลิส">🎤</button>
+    <input class="text-inp" id="msgInput" placeholder="พิมพ์หรือพูดคุยกับอลิสได้เลย..." onkeydown="if(event.key==='Enter') sendFromInput()">
+    <button class="send-btn" onclick="sendFromInput()" title="ส่งข้อความ">➤</button>
+  </footer>
+
+  <!-- Settings Bottom Sheet -->
+  <div class="modal-bg" id="settingsModal" onclick="if(event.target===this) openSettings(false)">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">⚙️ ตั้งค่าอลิส (Alice)</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px" onclick="openSettings(false)">✕</button>
+      </div>
+
+      <div class="field">
+        <label>ชื่อที่อยากให้อลิสเรียกคุณ</label>
+        <input id="cfgName" placeholder="เช่น คุณอุดมศักดิ์ หรือ พี่">
+      </div>
+
+      <div class="field">
+        <label>Gemini API Key (ฟรีจาก Google AI Studio)</label>
+        <input id="cfgKey" type="password" placeholder="AQ.Ab8... หรือ AIzaSy...">
+        <div class="hint">คีย์จะเก็บไว้ในโทรศัพท์ของคุณเท่านั้น เพื่อให้คุยและถามอะไรก็ได้กับอลิสได้ไม่จำกัดเรื่อง</div>
+      </div>
+
+      <div class="field">
+        <label>โมเดล AI</label>
+        <select id="cfgModel">
+          <option value="gemini-2.5-flash">Gemini 2.5 Flash (ตอบไว เป็นธรรมชาติ — แนะนำ)</option>
+          <option value="gemini-2.5-pro">Gemini 2.5 Pro (ตอบละเอียดเชิงลึก)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>ความเร็วเสียงพูดของอลิส: <span id="rateLbl">1.0</span>x</label>
+        <input id="cfgRate" type="range" min="0.8" max="1.35" step="0.05" value="1.0" oninput="document.getElementById('rateLbl').textContent=this.value">
+      </div>
+
+      <div class="field">
+        <label>โทนเสียงของอลิส (Pitch): <span id="pitchLbl">1.12</span></label>
+        <input id="cfgPitch" type="range" min="0.85" max="1.35" step="0.05" value="1.12" oninput="document.getElementById('pitchLbl').textContent=this.value">
+      </div>
+
+      <div class="btn-row">
+        <button class="btn primary" onclick="saveSettings()">💾 บันทึก</button>
+        <button class="btn" onclick="testApi()">🔌 ทดสอบคีย์</button>
+        <button class="btn" onclick="testVoice()">🔊 ฟังเสียงอลิส</button>
+      </div>
+      <div id="testOut" class="hint" style="color:var(--accent)"></div>
+
+      <button class="btn danger" onclick="clearChat()" style="margin-top:4px">🗑️ ล้างประวัติแชททั้งหมด</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const isNative = typeof window.AndroidNative !== 'undefined';
+  const K_CFG = 'alice_cfg_v1';
+  const K_CHAT = 'alice_chat_v1';
+
+  let cfg = {
+    userName: 'คุณอุดมศักดิ์',
+    apiKey: '',
+    model: 'gemini-2.5-flash',
+    voiceOn: true,
+    rate: 1.0,
+    pitch: 1.12
+  };
+  let chats = [];
+  let callbacks = {};
+
+  function init() {
+    try {
+      cfg = { ...cfg, ...JSON.parse(localStorage.getItem(K_CFG) || '{}') };
+      chats = JSON.parse(localStorage.getItem(K_CHAT) || '[]');
+    } catch (e) {}
+
+    syncUI();
+    if (chats.length === 0) {
+      addMsg('alice', `สวัสดีค่ะ ${cfg.userName} อลิสอยู่ตรงนี้นะคะ อยากคุยเล่น ระบายเรื่องวันนี้ หรือมีอะไรอยากรู้ถามอลิสได้ทุกเรื่องเลยค่ะ 😊`);
+    } else {
+      renderChats();
+    }
+  }
+
+  function syncUI() {
+    document.getElementById('cfgName').value = cfg.userName;
+    document.getElementById('cfgKey').value = cfg.apiKey;
+    document.getElementById('cfgModel').value = cfg.model;
+    document.getElementById('cfgRate').value = cfg.rate;
+    document.getElementById('cfgPitch').value = cfg.pitch;
+    document.getElementById('rateLbl').textContent = cfg.rate;
+    document.getElementById('pitchLbl').textContent = cfg.pitch;
+    const bv = document.getElementById('btnVoice');
+    bv.textContent = cfg.voiceOn ? '🔊' : '🔇';
+    bv.classList.toggle('muted', !cfg.voiceOn);
+  }
+
+  function openSettings(open) {
+    document.getElementById('settingsModal').classList.toggle('open', open);
+    if (open) document.getElementById('testOut').textContent = '';
+  }
+
+  function saveSettings() {
+    cfg.userName = document.getElementById('cfgName').value.trim() || 'เพื่อน';
+    cfg.apiKey = document.getElementById('cfgKey').value.trim();
+    cfg.model = document.getElementById('cfgModel').value;
+    cfg.rate = parseFloat(document.getElementById('cfgRate').value) || 1.0;
+    cfg.pitch = parseFloat(document.getElementById('cfgPitch').value) || 1.12;
+    localStorage.setItem(K_CFG, JSON.stringify(cfg));
+    syncUI();
+    openSettings(false);
+    speak(`บันทึกเรียบร้อยแล้วค่ะ ${cfg.userName} มาคุยกันต่อได้เลยนะคะ`);
+  }
+
+  function toggleVoice() {
+    cfg.voiceOn = !cfg.voiceOn;
+    localStorage.setItem(K_CFG, JSON.stringify(cfg));
+    syncUI();
+    if (!cfg.voiceOn) stopSpeak();
+  }
+
+  function setStatus(txt, active = false) {
+    document.getElementById('statusText').textContent = txt;
+    document.getElementById('aliceAvatar').classList.toggle('active', active);
+  }
+
+  function speak(text) {
+    if (!cfg.voiceOn || !text) return;
+    const clean = text.replace(/[*#_`~😊💛👋💡🍜]/g, '').slice(0, 500);
+    setStatus('อลิสกำลังพูด...', true);
+    if (isNative && AndroidNative.speak) {
+      try {
+        AndroidNative.speak(clean, cfg.rate, cfg.pitch);
+        setTimeout(() => setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false), Math.min(9000, Math.max(2000, clean.length * 65)));
+        return;
+      } catch (e) {}
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = /[ก-๙]/.test(clean) ? 'th-TH' : 'en-US';
+      u.rate = cfg.rate;
+      u.pitch = cfg.pitch;
+      u.onend = () => setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+      u.onerror = () => setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+      window.speechSynthesis.speak(u);
+    } else {
+      setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+    }
+  }
+
+  function stopSpeak() {
+    if (isNative && AndroidNative.stopSpeaking) {
+      try { AndroidNative.stopSpeaking(); } catch (e) {}
+    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+  }
+
+  function testVoice() {
+    speak(`สวัสดีค่ะ ${cfg.userName} นี่คือเสียงของอลิสเองนะคะ ยินดีที่ได้เป็นเพื่อนคุยค่ะ`);
+  }
+
+  function startListening() {
+    stopSpeak();
+    document.getElementById('micBtn').classList.add('listening');
+    setStatus('อลิสกำลังฟังคุณพูด...', true);
+
+    if (isNative && AndroidNative.startVoiceRecognition) {
+      try { AndroidNative.startVoiceRecognition(); return; } catch (e) {}
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      const rec = new SR();
+      rec.lang = 'th-TH';
+      rec.onresult = (e) => {
+        doneListening();
+        const t = e.results[0][0].transcript;
+        if (t) sendMsg(t);
+      };
+      rec.onerror = doneListening;
+      rec.onend = doneListening;
+      rec.start();
+    } else {
+      doneListening();
+      addMsg('alice', 'หน้าพรีวิวนี้ยังรับเสียงไมโครโฟนไม่ได้ค่ะ แต่พอติดตั้งเป็นแอปบนมือถือ Android จะกดปุ่มไมค์แล้วพูดคุยกับอลิสได้เลยนะคะ');
+    }
+  }
+
+  function doneListening() {
+    document.getElementById('micBtn').classList.remove('listening');
+    setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+  }
+
+  window.onNativeSpeechResult = function(text) {
+    doneListening();
+    if (text && text.trim()) sendMsg(text.trim());
+  };
+
+  window.onNativeApiResult = function(cbId, resJson, errMsg) {
+    if (callbacks[cbId]) {
+      const fn = callbacks[cbId];
+      delete callbacks[cbId];
+      fn(resJson, errMsg);
+    }
+  };
+
+  function addMsg(sender, text) {
+    chats.push({ sender, text, ts: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) });
+    if (chats.length > 80) chats = chats.slice(-80);
+    localStorage.setItem(K_CHAT, JSON.stringify(chats));
+    renderChats();
+  }
+
+  function renderChats() {
+    const el = document.getElementById('chatBody');
+    el.innerHTML = chats.map(m => `
+      <div class="msg-row ${m.sender}">
+        <div class="bubble">${esc(m.text)}</div>
+        <div class="msg-time">${m.sender === 'alice' ? 'อลิส' : 'คุณ'} • ${m.ts}</div>
+      </div>
+    `).join('');
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function clearChat() {
+    chats = [];
+    localStorage.removeItem(K_CHAT);
+    openSettings(false);
+    addMsg('alice', `ล้างประวัติแชทให้แล้วค่ะ ${cfg.userName} เริ่มคุยเรื่องใหม่กันได้เลยนะคะ 😊`);
+  }
+
+  function sendFromInput() {
+    const inp = document.getElementById('msgInput');
+    const txt = inp.value.trim();
+    if (!txt) return;
+    inp.value = '';
+    sendMsg(txt);
+  }
+
+  function buildContents(latestText) {
+    const raw = chats.slice(-12).map(m => ({
+      role: m.sender === 'alice' ? 'model' : 'user',
+      text: String(m.text || '').trim()
+    })).filter(m => m.text && !m.text.startsWith('อลิสยังเชื่อมต่อ'));
+
+    const merged = [];
+    for (const m of raw) {
+      if (merged.length === 0 && m.role === 'model') continue;
+      if (merged.length > 0 && merged[merged.length - 1].role === m.role) {
+        merged[merged.length - 1].text += '\n' + m.text;
+      } else {
+        merged.push({ ...m });
+      }
+    }
+    if (merged.length === 0 || merged[merged.length - 1].role !== 'user') {
+      merged.push({ role: 'user', text: latestText });
+    }
+    return merged.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+  }
+
+  async function sendMsg(text) {
+    addMsg('user', text);
+
+    if (!cfg.apiKey || cfg.apiKey.trim().length < 10) {
+      const reply = `อลิสได้ยินแล้วค่ะ ${cfg.userName} 😊 ตอนนี้อลิสยังไม่ได้ใส่ Gemini API Key เลยยังตอบคำถามลึกๆ ไม่ได้ ลองแตะที่ปุ่มฟันเฟือง ⚙️ มุมขวาบนแล้ววางคีย์จาก Google AI Studio นะคะ แล้วเราจะคุยกันได้ทุกเรื่องเลยค่ะ`;
+      addMsg('alice', reply);
+      speak(reply);
+      return;
+    }
+
+    setStatus('อลิสกำลังคิดคำตอบ...', true);
+    const sysPrompt = `คุณชื่อ "อลิส" (Alice) เป็นเพื่อนคุย AI ส่วนตัวที่อบอุ่น จริงใจ เป็นกันเอง ฉลาด และรับฟังเก่ง ของ "${cfg.userName}" พูดภาษาไทยอย่างเป็นธรรมชาติ ใช้คำลงท้ายสุภาพน่ารักแบบเพื่อนสนิท (ค่ะ / นะคะ) ตอบได้ทุกเรื่องที่ผู้ใช้สงสัย ทั้งเรื่องทั่วไป ความรู้รอบตัว คำปรึกษา หรือคุยเล่นคลายเหงา ตอบกระชับ อ่านสบาย ฟังแล้วรู้สึกอบอุ่น ไม่พูดเหมือนหุ่นยนต์`;
+
+    const payload = {
+      system_instruction: { parts: [{ text: sysPrompt }] },
+      contents: buildContents(text)
+    };
+
+    if (isNative && AndroidNative.postGeminiApi) {
+      const id = 'a_' + Date.now();
+      callbacks[id] = (resJson, errMsg) => {
+        setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+        if (errMsg) {
+          addMsg('alice', `อลิสยังเชื่อมต่อ AI ไม่สำเร็จค่ะ (${errMsg}) ลองเช็คการเปิดใช้งาน Gemini API หรือตรวจสอบคีย์ที่ปุ่ม ⚙️ ดูนะคะ`);
+          return;
+        }
+        try {
+          const data = JSON.parse(resJson);
+          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'ขอโทษนะคะ อลิสไม่ได้รับคำตอบ ลองถามใหม่อีกครั้งนะ';
+          addMsg('alice', reply);
+          speak(reply);
+        } catch (e) {
+          addMsg('alice', 'อลิสอ่านคำตอบไม่ได้ชั่วคราวค่ะ ลองส่งใหม่อีกครั้งนะคะ');
+        }
+      };
+      AndroidNative.postGeminiApi(cfg.apiKey, cfg.model, JSON.stringify(payload), id);
+      return;
+    }
+
+    const r = await callGeminiWeb(cfg.apiKey, cfg.model, payload);
+    setStatus('เพื่อนคุยของคุณ • พร้อมคุยเสมอ', false);
+    if (!r.ok) {
+      addMsg('alice', `อลิสยังเชื่อมต่อ AI ไม่สำเร็จค่ะ: ${r.error}`);
+      return;
+    }
+    const reply = r.data?.candidates?.[0]?.content?.parts?.[0]?.text || 'ขอโทษนะคะ อลิสไม่ได้รับคำตอบ ลองถามใหม่อีกครั้งนะ';
+    addMsg('alice', reply);
+    speak(reply);
+  }
+
+  async function callGeminiWeb(key, model, payload) {
+    const k = key.trim();
+    const attempts = [
+      { label: 'AI Studio (Header)', url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k } },
+      { label: 'AI Studio (Query)', url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(k)}`, headers: { 'Content-Type': 'application/json' } }
+    ];
+    if (k.startsWith('AQ.')) {
+      attempts.push({ label: 'Vertex Express', url: `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${model}:generateContent?key=${encodeURIComponent(k)}`, headers: { 'Content-Type': 'application/json' } });
+    }
+    const errs = [];
+    for (const a of attempts) {
+      try {
+        const res = await fetch(a.url, { method: 'POST', headers: a.headers, body: JSON.stringify(payload) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && !data.error) return { ok: true, data };
+        errs.push(`[${a.label}] HTTP ${res.status}: ${data?.error?.message || 'Error'}`);
+      } catch (e) {
+        return { ok: false, error: 'หน้าพรีวิวนี้บล็อกการเชื่อม API ภายนอก แต่จะใช้งานได้ปกติบนแอป Android APK ค่ะ' };
+      }
+    }
+    return { ok: false, error: errs[0] || 'Unknown error' };
+  }
+
+  async function testApi() {
+    const out = document.getElementById('testOut');
+    const key = document.getElementById('cfgKey').value.trim();
+    const model = document.getElementById('cfgModel').value;
+    if (!key) { out.textContent = '⚠️ กรุณาวาง Gemini API Key ก่อนค่ะ'; return; }
+    out.textContent = '⏳ กำลังทดสอบเชื่อมต่อ...';
+    const payload = { contents: [{ role: 'user', parts: [{ text: 'สวัสดี' }] }] };
+
+    if (isNative && AndroidNative.postGeminiApi) {
+      const id = 't_' + Date.now();
+      callbacks[id] = (res, err) => {
+        out.textContent = err ? '❌ ' + err : '✅ เชื่อมต่อสำเร็จ! กด "บันทึก" แล้วคุยกับอลิสได้เลยค่ะ';
+      };
+      AndroidNative.postGeminiApi(key, model, JSON.stringify(payload), id);
+    } else {
+      const r = await callGeminiWeb(key, model, payload);
+      out.textContent = r.ok ? '✅ เชื่อมต่อสำเร็จ! กด "บันทึก" แล้วคุยกับอลิสได้เลยค่ะ' : '⚠️ ' + r.error;
+    }
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  init();
+</script>
+</body>
+</html>
