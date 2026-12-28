@@ -1,11 +1,22 @@
 package com.alice.companion
 
+import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
+import android.speech.SpeechRecognizer
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -13,44 +24,44 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.Locale
 
-class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
+    private lateinit var voiceEngine: AliceVoiceEngine
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val speechLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val spoken = if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
-        } else ""
-        val escaped = JSONObject.quote(spoken)
-        runOnUiThread {
-            webView.evaluateJavascript("window.onNativeSpeechResult($escaped);", null)
-        }
-    }
+    private var fgSpeechRecognizer: SpeechRecognizer? = null
+    private var micSessionActive = false
+    private var micSessionEndMs = 0L
+
+    private val permLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tts = TextToSpeech(this, this)
+
+        requestNeededPermissions()
+
+        voiceEngine = AliceVoiceEngine(this) { speaking ->
+            // Auto-resume 5-minute continuous mic once Alice finishes speaking
+            if (!speaking && micSessionActive && System.currentTimeMillis() < micSessionEndMs) {
+                scheduleFgMic(350L)
+            }
+        }
 
         webView = WebView(this).apply {
-            setBackgroundColor(0xFF0F1020.toInt())
+            setBackgroundColor(0xFF020813.toInt())
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
@@ -62,81 +73,241 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             loadUrl("file:///android_asset/index.html")
         }
         setContentView(webView)
+
+        AliceVoiceService.uiListener = { sender, text ->
+            val s = JSONObject.quote(sender)
+            val t = JSONObject.quote(text)
+            runOnUiThread {
+                webView.evaluateJavascript("window.onNativeConversationEvent($s, $t);", null)
+            }
+        }
+        AliceVoiceService.stateListener = { running ->
+            runOnUiThread {
+                webView.evaluateJavascript("window.onNativeBgStateChanged($running);", null)
+            }
+        }
     }
 
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val res = tts?.setLanguage(Locale("th", "TH"))
-            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.setLanguage(Locale.US)
-            }
-            ttsReady = true
+    private fun requestNeededPermissions() {
+        val needed = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needed.isNotEmpty()) {
+            permLauncher.launch(needed.toTypedArray())
         }
     }
 
     override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
+        stopFgMicInternal()
+        AliceVoiceService.uiListener = null
+        AliceVoiceService.stateListener = null
+        voiceEngine.shutdown()
+        ioScope.cancel()
         super.onDestroy()
+    }
+
+    private fun scheduleFgMic(delayMs: Long) {
+        mainHandler.removeCallbacks(fgMicRunnable)
+        if (!micSessionActive) return
+        if (System.currentTimeMillis() >= micSessionEndMs) {
+            stopFgMicInternal()
+            webView.evaluateJavascript("window.onNativeMicSessionEnded();", null)
+            return
+        }
+        if (voiceEngine.isSpeaking) return
+        mainHandler.postDelayed(fgMicRunnable, delayMs)
+    }
+
+    private val fgMicRunnable = Runnable {
+        if (!micSessionActive || voiceEngine.isSpeaking) return@Runnable
+        if (System.currentTimeMillis() >= micSessionEndMs) {
+            stopFgMicInternal()
+            webView.evaluateJavascript("window.onNativeMicSessionEnded();", null)
+            return@Runnable
+        }
+        startFgSpeechRecognizer()
+    }
+
+    private fun startFgSpeechRecognizer() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+        try {
+            fgSpeechRecognizer?.destroy()
+            fgSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {}
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                        if (partial.isNotEmpty()) {
+                            val q = JSONObject.quote(partial)
+                            webView.evaluateJavascript("window.onNativePartialSpeech($q);", null)
+                        }
+                    }
+
+                    override fun onError(error: Int) {
+                        val delay = if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) 250L else 1000L
+                        scheduleFgMic(delay)
+                    }
+
+                    override fun onResults(results: Bundle?) {
+                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim() ?: ""
+                        if (spoken.isNotEmpty()) {
+                            val q = JSONObject.quote(spoken)
+                            webView.evaluateJavascript("window.onNativeFinalSpeech($q);", null)
+                        } else {
+                            scheduleFgMic(300L)
+                        }
+                    }
+                })
+            }
+
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "th-TH")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 15000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 5000L)
+            }
+            fgSpeechRecognizer?.startListening(intent)
+        } catch (_: Exception) {
+            scheduleFgMic(1200L)
+        }
+    }
+
+    private fun stopFgMicInternal() {
+        micSessionActive = false
+        mainHandler.removeCallbacks(fgMicRunnable)
+        mainHandler.post {
+            try {
+                fgSpeechRecognizer?.cancel()
+                fgSpeechRecognizer?.destroy()
+            } catch (_: Exception) {}
+            fgSpeechRecognizer = null
+        }
     }
 
     inner class AliceBridge {
 
         @JavascriptInterface
-        fun startVoiceRecognition() {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "th-TH")
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "พูดคุยกับอลิสได้เลยค่ะ...")
+        fun saveNativeConfig(configJson: String) {
+            AliceStorage.saveConfigJson(this@MainActivity, configJson)
+        }
+
+        @JavascriptInterface
+        fun syncHistoryFromService(): String = AliceStorage.getHistoryJson(this@MainActivity)
+
+        @JavascriptInterface
+        fun clearNativeHistory() = AliceStorage.clearHistory(this@MainActivity)
+
+        @JavascriptInterface
+        fun isBackgroundServiceRunning(): Boolean = AliceVoiceService.isRunning
+
+        @JavascriptInterface
+        fun getDeviceStatus(): String {
+            val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+            val bat = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val mi = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(mi)
+            val ramMb = (mi.availMem / (1024 * 1024)).toInt()
+            return JSONObject().put("battery", bat).put("availRamMb", ramMb).toString()
+        }
+
+        @JavascriptInterface
+        fun startContinuousMicSession(durationSeconds: Int) {
+            mainHandler.post {
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requestNeededPermissions()
+                    webView.evaluateJavascript("window.onNativeMicSessionEnded();", null)
+                    return@post
+                }
+                // Pause background service recognizer while foreground 5-min mic is active to avoid mic conflict
+                if (AliceVoiceService.isRunning && !AliceVoiceService.isPaused) {
+                    startService(Intent(this@MainActivity, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_TOGGLE_PAUSE))
+                }
+                micSessionActive = true
+                micSessionEndMs = System.currentTimeMillis() + (durationSeconds.coerceIn(30, 600) * 1000L)
+                voiceEngine.stop()
+                scheduleFgMic(150L)
             }
-            runOnUiThread {
-                try { speechLauncher.launch(intent) } catch (_: Exception) {
-                    webView.evaluateJavascript("window.onNativeSpeechResult('');", null)
+        }
+
+        @JavascriptInterface
+        fun stopContinuousMicSession() {
+            stopFgMicInternal()
+        }
+
+        @JavascriptInterface
+        fun toggleBackgroundService(enable: Boolean) {
+            mainHandler.post {
+                if (enable) {
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        requestNeededPermissions()
+                        return@post
+                    }
+                    stopFgMicInternal()
+                    val intent = Intent(this@MainActivity, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_START)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+                } else {
+                    startService(Intent(this@MainActivity, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_STOP))
+                }
+            }
+        }
+
+        @SuppressLint("BatteryLife")
+        @JavascriptInterface
+        fun requestIgnoreBatteryOptimizations() {
+            mainHandler.post {
+                try {
+                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                    if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = Uri.parse("package:$packageName")
+                        }
+                        startActivity(intent)
+                    }
+                } catch (_: Exception) {
+                    try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {}
                 }
             }
         }
 
         @JavascriptInterface
         fun speak(text: String, rate: Float, pitch: Float) {
-            if (!ttsReady) return
-            tts?.setSpeechRate(rate.coerceIn(0.6f, 1.8f))
-            tts?.setPitch(pitch.coerceIn(0.6f, 1.8f))
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "alice_voice")
+            mainHandler.post {
+                // Pause fg mic while Alice speaks so she never hears herself
+                if (micSessionActive) {
+                    mainHandler.removeCallbacks(fgMicRunnable)
+                    try { fgSpeechRecognizer?.cancel() } catch (_: Exception) {}
+                }
+                voiceEngine.speakNatural(text, rate, pitch)
+            }
         }
 
         @JavascriptInterface
         fun stopSpeaking() {
-            tts?.stop()
+            voiceEngine.stop()
         }
 
         @JavascriptInterface
         fun postCompatApi(endpoint: String, apiKey: String, payloadJson: String, callbackId: String) {
             ioScope.launch {
-                try {
-                    val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        connectTimeout = 20000
-                        readTimeout = 30000
-                        doOutput = true
-                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                        setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
-                    }
-                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payloadJson) }
-                    val code = conn.responseCode
-                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    val body = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
-                    conn.disconnect()
-
-                    val jsRes = JSONObject.quote(body)
-                    val jsErr = if (code in 200..299) "null" else JSONObject.quote("HTTP $code: ${body.take(180)}")
-                    runOnUiThread {
-                        webView.evaluateJavascript("window.onNativeApiResult(${JSONObject.quote(callbackId)}, $jsRes, $jsErr);", null)
-                    }
-                } catch (e: Exception) {
-                    val jsErr = JSONObject.quote(e.message ?: "Network Error")
-                    runOnUiThread {
-                        webView.evaluateJavascript("window.onNativeApiResult(${JSONObject.quote(callbackId)}, null, $jsErr);", null)
-                    }
+                val (body, err) = AliceAiClient.postJson(endpoint, payloadJson, mapOf("Authorization" to "Bearer ${apiKey.trim()}"))
+                val jsRes = if (body != null) JSONObject.quote(body) else "null"
+                val jsErr = if (err != null) JSONObject.quote(err) else "null"
+                runOnUiThread {
+                    webView.evaluateJavascript("window.onNativeApiResult(${JSONObject.quote(callbackId)}, $jsRes, $jsErr);", null)
                 }
             }
         }
@@ -145,47 +316,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         fun postGeminiApi(apiKey: String, model: String, payloadJson: String, callbackId: String) {
             ioScope.launch {
                 val key = apiKey.trim()
-                val attempts = mutableListOf(
-                    Triple("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", true, "AI Studio Header"),
-                    Triple("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key", false, "AI Studio Query")
+                val attempts = listOf(
+                    Pair("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", mapOf("x-goog-api-key" to key)),
+                    Pair("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key", emptyMap())
                 )
-                if (key.startsWith("AQ.")) {
-                    attempts.add(
-                        Triple("https://aiplatform.googleapis.com/v1beta1/publishers/google/models/$model:generateContent?key=$key", false, "Vertex Express")
-                    )
-                }
-
                 var firstErr: String? = null
-                for ((endpoint, useHeader, label) in attempts) {
-                    try {
-                        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                            requestMethod = "POST"
-                            connectTimeout = 20000
-                            readTimeout = 30000
-                            doOutput = true
-                            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                            if (useHeader) setRequestProperty("x-goog-api-key", key)
+                for ((url, headers) in attempts) {
+                    val (body, err) = AliceAiClient.postJson(url, payloadJson, headers)
+                    if (err == null && body != null) {
+                        val jsRes = JSONObject.quote(body)
+                        runOnUiThread {
+                            webView.evaluateJavascript("window.onNativeApiResult(${JSONObject.quote(callbackId)}, $jsRes, null);", null)
                         }
-                        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payloadJson) }
-                        val code = conn.responseCode
-                        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                        val body = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
-                        conn.disconnect()
-
-                        if (code in 200..299) {
-                            val jsRes = JSONObject.quote(body)
-                            runOnUiThread {
-                                webView.evaluateJavascript("window.onNativeApiResult(${JSONObject.quote(callbackId)}, $jsRes, null);", null)
-                            }
-                            return@launch
-                        } else if (firstErr == null) {
-                            firstErr = "[$label] HTTP $code: ${body.take(180)}"
-                        }
-                    } catch (e: Exception) {
-                        if (firstErr == null) firstErr = e.message ?: "Network Error"
+                        return@launch
+                    } else if (firstErr == null) {
+                        firstErr = err
                     }
                 }
-
                 val jsErr = JSONObject.quote(firstErr ?: "เชื่อมต่อไม่สำเร็จ")
                 runOnUiThread {
                     webView.evaluateJavascript("window.onNativeApiResult(${JSONObject.quote(callbackId)}, null, $jsErr);", null)

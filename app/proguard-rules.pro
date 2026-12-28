@@ -1,1 +1,1 @@
-# Alice AI Companion
+# Alice AI Companion v2.0
