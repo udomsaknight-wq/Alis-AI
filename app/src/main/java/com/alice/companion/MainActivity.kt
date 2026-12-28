@@ -42,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private var fgSpeechRecognizer: SpeechRecognizer? = null
     private var micSessionActive = false
     private var micSessionEndMs = 0L
+    private var bgPausedForFg = false
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -51,12 +52,16 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        AliceStorage.clearLegacyHistory(this)
         requestNeededPermissions()
 
         voiceEngine = AliceVoiceEngine(this) { speaking ->
-            // Auto-resume 5-minute continuous mic once Alice finishes speaking
-            if (!speaking && micSessionActive && System.currentTimeMillis() < micSessionEndMs) {
-                scheduleFgMic(350L)
+            mainHandler.post {
+                webView.evaluateJavascript("window.onNativeSpeakingState($speaking);", null)
+                // Auto-resume 5-minute continuous mic once Alice finishes speaking
+                if (!speaking && micSessionActive && System.currentTimeMillis() < micSessionEndMs) {
+                    scheduleFgMic(350L)
+                }
             }
         }
 
@@ -67,7 +72,12 @@ class MainActivity : AppCompatActivity() {
             settings.databaseEnabled = true
             settings.allowFileAccess = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    pushLiveStatusToWeb()
+                }
+            }
             webChromeClient = WebChromeClient()
             addJavascriptInterface(AliceBridge(), "AndroidNative")
             loadUrl("file:///android_asset/index.html")
@@ -86,6 +96,34 @@ class MainActivity : AppCompatActivity() {
                 webView.evaluateJavascript("window.onNativeBgStateChanged($running);", null)
             }
         }
+        AliceVoiceService.statusListener = { statusTxt ->
+            val q = JSONObject.quote(statusTxt)
+            runOnUiThread {
+                webView.evaluateJavascript("window.onNativeBgStatusText($q);", null)
+            }
+        }
+        AliceVoiceService.speakingListener = { speaking ->
+            runOnUiThread {
+                webView.evaluateJavascript("window.onNativeSpeakingState($speaking);", null)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pushLiveStatusToWeb()
+    }
+
+    private fun pushLiveStatusToWeb() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val ignored = pm.isIgnoringBatteryOptimizations(packageName)
+            val running = AliceVoiceService.isRunning
+            val statusTxt = JSONObject.quote(AliceVoiceService.currentStatusText)
+            webView.evaluateJavascript("window.onNativeBatteryStatus($ignored);", null)
+            webView.evaluateJavascript("window.onNativeBgStateChanged($running);", null)
+            webView.evaluateJavascript("window.onNativeBgStatusText($statusTxt);", null)
+        } catch (_: Exception) {}
     }
 
     private fun requestNeededPermissions() {
@@ -103,9 +141,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        stopFgMicInternal()
+        stopFgMicInternal(resumeBg = true)
         AliceVoiceService.uiListener = null
         AliceVoiceService.stateListener = null
+        AliceVoiceService.statusListener = null
+        AliceVoiceService.speakingListener = null
         voiceEngine.shutdown()
         ioScope.cancel()
         super.onDestroy()
@@ -115,7 +155,7 @@ class MainActivity : AppCompatActivity() {
         mainHandler.removeCallbacks(fgMicRunnable)
         if (!micSessionActive) return
         if (System.currentTimeMillis() >= micSessionEndMs) {
-            stopFgMicInternal()
+            stopFgMicInternal(resumeBg = true)
             webView.evaluateJavascript("window.onNativeMicSessionEnded();", null)
             return
         }
@@ -126,7 +166,7 @@ class MainActivity : AppCompatActivity() {
     private val fgMicRunnable = Runnable {
         if (!micSessionActive || voiceEngine.isSpeaking) return@Runnable
         if (System.currentTimeMillis() >= micSessionEndMs) {
-            stopFgMicInternal()
+            stopFgMicInternal(resumeBg = true)
             webView.evaluateJavascript("window.onNativeMicSessionEnded();", null)
             return@Runnable
         }
@@ -185,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun stopFgMicInternal() {
+    private fun stopFgMicInternal(resumeBg: Boolean) {
         micSessionActive = false
         mainHandler.removeCallbacks(fgMicRunnable)
         mainHandler.post {
@@ -194,6 +234,14 @@ class MainActivity : AppCompatActivity() {
                 fgSpeechRecognizer?.destroy()
             } catch (_: Exception) {}
             fgSpeechRecognizer = null
+        }
+        if (resumeBg && bgPausedForFg) {
+            bgPausedForFg = false
+            if (AliceVoiceService.isRunning) {
+                try {
+                    startService(Intent(this, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_RESUME_FROM_FG))
+                } catch (_: Exception) {}
+            }
         }
     }
 
@@ -205,13 +253,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun syncHistoryFromService(): String = AliceStorage.getHistoryJson(this@MainActivity)
-
-        @JavascriptInterface
-        fun clearNativeHistory() = AliceStorage.clearHistory(this@MainActivity)
+        fun getSavedApiKey(): String = AliceStorage.getSavedApiKey(this@MainActivity)
 
         @JavascriptInterface
         fun isBackgroundServiceRunning(): Boolean = AliceVoiceService.isRunning
+
+        @JavascriptInterface
+        fun isIgnoringBatteryOptimizations(): Boolean {
+            return try {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                pm.isIgnoringBatteryOptimizations(packageName)
+            } catch (_: Exception) {
+                false
+            }
+        }
 
         @JavascriptInterface
         fun getDeviceStatus(): String {
@@ -232,9 +287,9 @@ class MainActivity : AppCompatActivity() {
                     webView.evaluateJavascript("window.onNativeMicSessionEnded();", null)
                     return@post
                 }
-                // Pause background service recognizer while foreground 5-min mic is active to avoid mic conflict
                 if (AliceVoiceService.isRunning && !AliceVoiceService.isPaused) {
-                    startService(Intent(this@MainActivity, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_TOGGLE_PAUSE))
+                    bgPausedForFg = true
+                    startService(Intent(this@MainActivity, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_PAUSE_FOR_FG))
                 }
                 micSessionActive = true
                 micSessionEndMs = System.currentTimeMillis() + (durationSeconds.coerceIn(30, 600) * 1000L)
@@ -245,7 +300,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun stopContinuousMicSession() {
-            stopFgMicInternal()
+            stopFgMicInternal(resumeBg = true)
         }
 
         @JavascriptInterface
@@ -256,10 +311,12 @@ class MainActivity : AppCompatActivity() {
                         requestNeededPermissions()
                         return@post
                     }
-                    stopFgMicInternal()
+                    stopFgMicInternal(resumeBg = false)
+                    bgPausedForFg = false
                     val intent = Intent(this@MainActivity, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_START)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
                 } else {
+                    bgPausedForFg = false
                     startService(Intent(this@MainActivity, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_STOP))
                 }
             }
@@ -276,6 +333,8 @@ class MainActivity : AppCompatActivity() {
                             data = Uri.parse("package:$packageName")
                         }
                         startActivity(intent)
+                    } else {
+                        webView.evaluateJavascript("window.onNativeBatteryStatus(true);", null)
                     }
                 } catch (_: Exception) {
                     try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {}
@@ -286,7 +345,6 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun speak(text: String, rate: Float, pitch: Float) {
             mainHandler.post {
-                // Pause fg mic while Alice speaks so she never hears herself
                 if (micSessionActive) {
                     mainHandler.removeCallbacks(fgMicRunnable)
                     try { fgSpeechRecognizer?.cancel() } catch (_: Exception) {}
@@ -297,7 +355,14 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun stopSpeaking() {
-            voiceEngine.stop()
+            mainHandler.post {
+                voiceEngine.stop()
+                if (AliceVoiceService.isRunning) {
+                    try {
+                        startService(Intent(this@MainActivity, AliceVoiceService::class.java).setAction(AliceVoiceService.ACTION_STOP_SPEAKING))
+                    } catch (_: Exception) {}
+                }
+            }
         }
 
         @JavascriptInterface

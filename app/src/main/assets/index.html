@@ -3,14 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>ALICE — AI CORE v2.0</title>
+<title>ALICE — AI CORE v2.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #020813;
-    --bg-panel: rgba(5, 19, 36, 0.86);
-    --bg-card: rgba(7, 26, 48, 0.74);
+    --bg-panel: rgba(5, 19, 36, 0.88);
     --cyan: #00e5ff;
     --cyan-border: rgba(0, 229, 255, 0.30);
     --blue: #0088ff;
@@ -19,7 +18,7 @@
     --red: #ff3b5c;
     --text: #e6f8ff;
     --muted: #79aec8;
-    --sidebar-w: 232px;
+    --sidebar-w: 228px;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -38,7 +37,7 @@
     position: fixed;
     inset: 0;
     background:
-      radial-gradient(circle at 52% 24%, rgba(0, 175, 255, 0.17), transparent 46%),
+      radial-gradient(circle at 52% 24%, rgba(0, 175, 255, 0.16), transparent 46%),
       radial-gradient(circle at 12% 88%, rgba(0, 229, 255, 0.08), transparent 42%),
       linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
       linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
@@ -47,16 +46,9 @@
     z-index: 0;
   }
 
-  .app {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    height: 100vh;
-    height: 100dvh;
-    width: 100%;
-  }
+  .app { position: relative; z-index: 1; display: flex; height: 100vh; height: 100dvh; width: 100%; }
 
-  /* LEFT SIDEBAR (Matches Screenshot) */
+  /* LEFT SIDEBAR */
   .sidebar {
     width: var(--sidebar-w);
     background: rgba(3, 12, 24, 0.96);
@@ -68,442 +60,178 @@
     z-index: 40;
     transition: transform 0.25s ease;
   }
-
   .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    display: flex; align-items: center; gap: 10px;
     padding: 4px 6px 12px;
     border-bottom: 1px solid rgba(0, 229, 255, 0.18);
     margin-bottom: 10px;
   }
   .brand-orb {
-    width: 32px; height: 32px;
-    border-radius: 50%;
+    width: 32px; height: 32px; border-radius: 50%;
     border: 2px solid var(--cyan);
     box-shadow: 0 0 12px rgba(0, 229, 255, 0.55), inset 0 0 8px rgba(0, 229, 255, 0.5);
-    display: grid;
-    place-items: center;
+    display: grid; place-items: center;
   }
-  .brand-orb::after {
-    content: "";
-    width: 10px; height: 10px;
-    border-radius: 50%;
-    background: var(--cyan);
-    box-shadow: 0 0 8px var(--cyan);
-  }
-  .brand-name {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 16px;
-    font-weight: 800;
-    letter-spacing: 2.5px;
-    color: var(--cyan);
-  }
-  .brand-sub {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 8.5px;
-    letter-spacing: 1.5px;
-    color: var(--muted);
-  }
+  .brand-orb::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .brand-name { font-family: 'Orbitron', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 2.5px; color: var(--cyan); }
+  .brand-sub { font-family: 'Orbitron', sans-serif; font-size: 8.5px; letter-spacing: 1.4px; color: var(--muted); }
 
-  .nav-list { display: flex; flex-direction: column; gap: 4px; flex: 1; overflow-y: auto; }
+  .nav-list { display: flex; flex-direction: column; gap: 4px; flex: 1; }
   .nav-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 9px 10px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--muted);
-    font-family: 'Prompt', sans-serif;
-    font-size: 13px;
-    cursor: pointer;
-    text-align: left;
-    width: 100%;
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 10px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--muted); font-family: 'Prompt', sans-serif; font-size: 13px;
+    cursor: pointer; text-align: left; width: 100%;
   }
-  .nav-item:hover { background: rgba(0, 229, 255, 0.08); color: var(--text); }
   .nav-item.active {
     background: linear-gradient(90deg, rgba(0, 229, 255, 0.2), rgba(0, 136, 255, 0.06));
-    border-color: var(--cyan-border);
-    color: var(--cyan);
-    box-shadow: inset 3px 0 0 var(--cyan);
+    border-color: var(--cyan-border); color: var(--cyan); box-shadow: inset 3px 0 0 var(--cyan);
   }
 
-  /* Sidebar Voice Status Widget */
   .voice-widget {
-    margin-top: 10px;
-    padding: 11px 10px;
-    border-radius: 10px;
-    background: rgba(0, 229, 255, 0.05);
-    border: 1px solid var(--cyan-border);
-    text-align: center;
+    margin-top: 10px; padding: 11px 10px; border-radius: 10px;
+    background: rgba(0, 229, 255, 0.05); border: 1px solid var(--cyan-border); text-align: center;
   }
-  .vw-head {
-    display: flex;
-    justify-content: space-between;
-    font-family: 'Orbitron', sans-serif;
-    font-size: 9.5px;
-    color: var(--cyan);
-    margin-bottom: 6px;
-  }
-  .wave-bars {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    height: 22px;
-    margin-bottom: 8px;
-  }
-  .wave-bars span {
-    width: 2.5px; height: 6px;
-    background: var(--cyan);
-    border-radius: 2px;
-    opacity: 0.55;
-  }
-  .voice-widget.active .wave-bars span {
-    animation: waveBounce 0.65s ease-in-out infinite alternate;
-    opacity: 1;
-  }
+  .vw-head { display: flex; justify-content: space-between; font-family: 'Orbitron', sans-serif; font-size: 9.5px; color: var(--cyan); margin-bottom: 6px; }
+  .wave-bars { display: flex; align-items: center; justify-content: center; gap: 3px; height: 22px; margin-bottom: 8px; }
+  .wave-bars span { width: 2.5px; height: 6px; background: var(--cyan); border-radius: 2px; opacity: 0.55; }
+  .voice-widget.active .wave-bars span { animation: waveBounce 0.65s ease-in-out infinite alternate; opacity: 1; }
   .wave-bars span:nth-child(2n) { animation-delay: 0.14s; }
   .wave-bars span:nth-child(3n) { animation-delay: 0.28s; }
   @keyframes waveBounce { from { height: 4px; } to { height: 22px; } }
-
   .mic-circle {
-    width: 52px; height: 52px;
-    border-radius: 50%;
+    width: 52px; height: 52px; border-radius: 50%;
     border: 2px solid var(--cyan);
     background: radial-gradient(circle, rgba(0, 229, 255, 0.34), rgba(0, 80, 160, 0.22));
     box-shadow: 0 0 18px rgba(0, 229, 255, 0.45);
-    color: var(--cyan);
-    font-size: 21px;
-    cursor: pointer;
-    display: inline-grid;
-    place-items: center;
-    margin-bottom: 5px;
+    color: var(--cyan); font-size: 21px; cursor: pointer; display: inline-grid; place-items: center; margin-bottom: 5px;
   }
-  .voice-widget.active .mic-circle {
-    border-color: var(--amber);
-    box-shadow: 0 0 26px rgba(255, 179, 0, 0.8);
-    color: var(--amber);
-  }
-  .mic-timer-display {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--amber);
-    letter-spacing: 1.5px;
-    min-height: 18px;
-  }
+  .voice-widget.active .mic-circle { border-color: var(--amber); box-shadow: 0 0 26px rgba(255, 179, 0, 0.8); color: var(--amber); }
+  .mic-timer-display { font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 700; color: var(--amber); letter-spacing: 1.5px; }
   .vw-hint { font-size: 10.5px; color: var(--muted); }
 
   /* MAIN */
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; }
-
   .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    background: rgba(3, 12, 24, 0.88);
-    border-bottom: 1px solid var(--cyan-border);
-    gap: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; background: rgba(3, 12, 24, 0.9);
+    border-bottom: 1px solid var(--cyan-border); gap: 8px;
   }
   .tb-left { display: flex; align-items: center; gap: 8px; }
   .menu-btn {
-    display: none;
-    width: 34px; height: 34px;
-    border-radius: 8px;
-    border: 1px solid var(--cyan-border);
-    background: rgba(0, 229, 255, 0.1);
-    color: var(--cyan);
-    font-size: 17px;
-    cursor: pointer;
+    display: none; width: 34px; height: 34px; border-radius: 8px;
+    border: 1px solid var(--cyan-border); background: rgba(0, 229, 255, 0.1); color: var(--cyan); font-size: 17px; cursor: pointer;
   }
   .sys-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 9px;
-    border-radius: 6px;
-    border: 1px solid var(--cyan-border);
-    background: rgba(0, 229, 255, 0.08);
-    font-family: 'Orbitron', sans-serif;
-    font-size: 9.5px;
-    letter-spacing: 0.8px;
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
+    border-radius: 6px; border: 1px solid var(--cyan-border); background: rgba(0, 229, 255, 0.08);
+    font-family: 'Orbitron', sans-serif; font-size: 9.5px;
   }
   .dot-g { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
-
   .tb-center { text-align: center; }
   .tb-date { font-size: 10px; color: var(--muted); }
-  .tb-clock {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 16px;
-    font-weight: 800;
-    color: var(--cyan);
-    letter-spacing: 1.5px;
-  }
+  .tb-clock { font-family: 'Orbitron', sans-serif; font-size: 16px; font-weight: 800; color: var(--cyan); letter-spacing: 1.5px; }
   .tb-right { display: flex; align-items: center; gap: 6px; }
 
-  .workspace {
-    flex: 1;
-    overflow-y: auto;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-  }
+  .workspace { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; }
   .view { display: none; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
   .view.active { display: flex; }
 
   .panel {
-    background: var(--bg-panel);
-    border: 1px solid var(--cyan-border);
-    border-radius: 10px;
-    padding: 11px;
-    position: relative;
+    background: var(--bg-panel); border: 1px solid var(--cyan-border);
+    border-radius: 10px; padding: 12px; position: relative;
   }
   .panel::before {
-    content: "";
-    position: absolute;
-    top: 0; left: 10%; right: 10%;
-    height: 1.5px;
-    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
-    opacity: 0.65;
+    content: ""; position: absolute; top: 0; left: 10%; right: 10%; height: 1.5px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent); opacity: 0.65;
   }
   .panel-hd {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-family: 'Orbitron', sans-serif;
-    font-size: 10px;
-    letter-spacing: 1.2px;
-    color: var(--cyan);
-    margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: 1.2px; color: var(--cyan); margin-bottom: 8px;
   }
 
-  /* HERO + CHAT LAYOUT */
-  .hero-grid {
-    display: grid;
-    grid-template-columns: 280px 1fr;
-    gap: 10px;
-    flex: 1;
-    min-height: 0;
-  }
+  /* HERO VOICE-FIRST LAYOUT (NO PERSISTENT CHAT HISTORY) */
+  .hero-grid { display: grid; grid-template-columns: 290px 1fr; gap: 10px; flex: 1; min-height: 0; }
+  .globe-card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+  .globe-wrap { position: relative; width: 204px; height: 204px; display: grid; place-items: center; cursor: pointer; }
+  #globeCanvas { width: 204px; height: 204px; }
+  .globe-overlay { position: absolute; text-align: center; pointer-events: none; }
+  .globe-title { font-family: 'Orbitron', sans-serif; font-size: 24px; font-weight: 900; letter-spacing: 5px; color: #e4fbff; text-shadow: 0 0 18px var(--cyan); }
+  .globe-sub { font-family: 'Orbitron', sans-serif; font-size: 9.5px; letter-spacing: 2.4px; color: var(--cyan); }
+  .globe-timer { margin-top: 4px; font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 700; color: var(--amber); }
 
-  .globe-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    text-align: center;
-  }
-
-  .globe-wrap {
-    position: relative;
-    width: 210px;
-    height: 210px;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-  }
-  #globeCanvas { width: 210px; height: 210px; }
-  .globe-overlay {
-    position: absolute;
-    text-align: center;
-    pointer-events: none;
-  }
-  .globe-title {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 24px;
-    font-weight: 900;
-    letter-spacing: 5px;
-    color: #e4fbff;
-    text-shadow: 0 0 18px var(--cyan), 0 0 32px rgba(0, 136, 255, 0.85);
-  }
-  .globe-sub {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 9.5px;
-    letter-spacing: 2.5px;
-    color: var(--cyan);
-  }
-  .globe-timer {
-    margin-top: 4px;
-    font-family: 'Orbitron', sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--amber);
-    text-shadow: 0 0 10px rgba(255, 179, 0, 0.7);
-  }
-
-  .bg-controls {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 6px;
-  }
-
-  .mini-stats {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    margin-top: 8px;
-  }
-  .ms-box {
-    background: rgba(0, 229, 255, 0.06);
-    border: 1px solid rgba(0, 229, 255, 0.18);
-    border-radius: 7px;
-    padding: 6px 4px;
-  }
+  .bg-controls { width: 100%; display: flex; flex-direction: column; gap: 7px; margin-top: 6px; }
+  .mini-stats { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .ms-box { background: rgba(0, 229, 255, 0.06); border: 1px solid rgba(0, 229, 255, 0.18); border-radius: 7px; padding: 6px 4px; }
   .ms-v { font-family: 'Orbitron', sans-serif; font-size: 11px; color: var(--cyan); }
   .ms-k { font-size: 9px; color: var(--muted); }
 
-  /* CHAT CONSOLE */
-  .chat-panel {
-    display: flex;
-    flex-direction: column;
-    min-height: 320px;
+  /* LIVE CONVERSATION STAGE (RAM-ONLY — ULTRA FAST) */
+  .live-panel { display: flex; flex-direction: column; justify-content: space-between; min-height: 280px; gap: 10px; }
+  .status-banner {
+    padding: 7px 10px; border-radius: 8px;
+    background: rgba(0, 229, 255, 0.07); border: 1px solid rgba(0, 229, 255, 0.22);
+    font-size: 12px; color: var(--cyan); display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
-  .chat-log {
-    flex: 1;
-    overflow-y: auto;
-    padding: 6px 4px;
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
+  .speech-stage {
+    flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+    padding: 12px 6px; overflow-y: auto;
   }
-  .msg {
-    max-width: 86%;
-    padding: 10px 13px;
-    border-radius: 12px;
-    line-height: 1.58;
-    font-size: 14px;
-    white-space: pre-wrap;
-    word-break: break-word;
+  .stage-card {
+    padding: 12px 14px; border-radius: 12px; line-height: 1.62; font-size: 14.5px;
+    white-space: pre-wrap; word-break: break-word;
   }
-  .msg.alice {
-    align-self: flex-start;
-    background: rgba(0, 229, 255, 0.09);
-    border: 1px solid rgba(0, 229, 255, 0.28);
-    border-top-left-radius: 3px;
+  .stage-card.you {
+    background: rgba(0, 136, 255, 0.18); border: 1px solid rgba(0, 195, 255, 0.35);
+    align-self: flex-end; max-width: 92%;
   }
-  .msg.user {
-    align-self: flex-end;
-    background: linear-gradient(135deg, rgba(0, 136, 255, 0.36), rgba(0, 229, 255, 0.2));
-    border: 1px solid rgba(0, 200, 255, 0.45);
-    border-top-right-radius: 3px;
+  .stage-card.alice {
+    background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.30);
+    align-self: flex-start; max-width: 96%;
   }
-  .msg-head {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 9px;
-    color: var(--cyan);
-    margin-bottom: 3px;
-  }
+  .stage-lbl { font-family: 'Orbitron', sans-serif; font-size: 9.5px; color: var(--cyan); margin-bottom: 4px; letter-spacing: 1px; }
+  .live-partial { font-size: 12.5px; color: var(--amber); min-height: 18px; font-style: italic; }
 
-  .live-partial {
-    font-size: 12px;
-    color: var(--amber);
-    padding: 4px 8px;
-    min-height: 20px;
-    font-style: italic;
-  }
-
-  .input-row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding-top: 8px;
-    border-top: 1px solid rgba(0, 229, 255, 0.18);
-  }
+  .input-row { display: flex; align-items: center; gap: 7px; padding-top: 8px; border-top: 1px solid rgba(0, 229, 255, 0.18); }
   .inp {
-    flex: 1;
-    background: rgba(0, 229, 255, 0.06);
-    border: 1px solid var(--cyan-border);
-    border-radius: 9px;
-    padding: 9px 12px;
-    color: var(--text);
-    font-family: 'Prompt', sans-serif;
-    font-size: 14px;
-    outline: none;
+    flex: 1; background: rgba(0, 229, 255, 0.06); border: 1px solid var(--cyan-border);
+    border-radius: 9px; padding: 9px 12px; color: var(--text); font-family: 'Prompt', sans-serif; font-size: 14px; outline: none;
   }
   .inp:focus { border-color: var(--cyan); }
   select.inp option { background: #041326; color: #e6f8ff; }
 
   .btn-hud {
-    padding: 8px 12px;
-    border-radius: 9px;
-    border: 1px solid var(--cyan-border);
-    background: rgba(0, 229, 255, 0.1);
-    color: var(--cyan);
-    font-family: 'Prompt', sans-serif;
-    font-size: 12.5px;
-    font-weight: 500;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+    padding: 9px 12px; border-radius: 9px; border: 1px solid var(--cyan-border);
+    background: rgba(0, 229, 255, 0.1); color: var(--cyan);
+    font-family: 'Prompt', sans-serif; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all 0.16s ease;
   }
   .btn-hud:active { transform: scale(0.97); }
   .btn-hud.primary { background: linear-gradient(135deg, #00d2ff, #0072ff); color: #02101f; border-color: transparent; font-weight: 600; }
-  .btn-hud.active-bg { background: linear-gradient(135deg, #00f5a0, #00b894); color: #021814; border-color: transparent; font-weight: 600; }
+  .btn-hud.green { background: linear-gradient(135deg, #00f5a0, #00b894); color: #021814; border-color: transparent; font-weight: 600; }
   .btn-hud.warn { border-color: var(--amber); color: var(--amber); background: rgba(255, 179, 0, 0.14); }
-  .btn-hud.danger { border-color: var(--red); color: var(--red); background: rgba(255, 59, 92, 0.12); }
+  .btn-hud.danger { background: linear-gradient(135deg, #ff4d6d, #d90429); color: #fff; border-color: transparent; font-weight: 600; }
 
-  /* SETTINGS & STATUS */
   .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; }
   .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
   .field label { font-size: 12px; color: var(--cyan); }
   .hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
 
-  .llm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
-  .llm-chip {
-    padding: 7px;
-    border-radius: 7px;
-    background: rgba(0, 229, 255, 0.05);
-    border: 1px solid rgba(0, 229, 255, 0.18);
-    font-size: 11px;
-  }
-  .llm-chip.on { border-color: var(--green); background: rgba(0, 245, 160, 0.09); }
-  .llm-st { font-size: 9.5px; color: var(--muted); }
-  .llm-chip.on .llm-st { color: var(--green); }
-
-  /* BOTTOM DOCK (Matches Screenshot) */
   .dock {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
     padding: 7px 12px calc(7px + env(safe-area-inset-bottom, 0px));
-    background: rgba(3, 12, 24, 0.94);
-    border-top: 1px solid var(--cyan-border);
-    gap: 8px;
+    background: rgba(3, 12, 24, 0.94); border-top: 1px solid var(--cyan-border);
   }
   .talk-pill {
-    flex: 1;
-    max-width: 340px;
-    margin: 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    padding: 9px 18px;
-    border-radius: 99px;
-    border: 1.5px solid var(--cyan);
-    background: linear-gradient(90deg, rgba(0, 229, 255, 0.16), rgba(0, 136, 255, 0.24), rgba(0, 229, 255, 0.16));
-    box-shadow: 0 0 18px rgba(0, 229, 255, 0.35);
-    color: #eaffff;
-    font-family: 'Orbitron', sans-serif;
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 1.2px;
-    cursor: pointer;
+    flex: 1; max-width: 280px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 9px 16px; border-radius: 99px; border: 1.5px solid var(--cyan);
+    background: linear-gradient(90deg, rgba(0, 229, 255, 0.16), rgba(0, 136, 255, 0.24));
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.32); color: #eaffff;
+    font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1px; cursor: pointer;
   }
-  .talk-pill.listening {
-    border-color: var(--amber);
-    box-shadow: 0 0 24px rgba(255, 179, 0, 0.75);
-    color: var(--amber);
-  }
+  .talk-pill.listening { border-color: var(--amber); box-shadow: 0 0 22px rgba(255, 179, 0, 0.72); color: var(--amber); }
 
   .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 35; }
   .overlay.show { display: block; }
@@ -514,10 +242,9 @@
     .sidebar.open { transform: translateX(0); }
     .sys-pill { display: none; }
     .hero-grid { grid-template-columns: 1fr; }
-    .globe-card { padding: 8px 10px; }
-    .globe-wrap { width: 154px; height: 154px; }
-    #globeCanvas { width: 154px; height: 154px; }
-    .globe-title { font-size: 19px; letter-spacing: 4px; }
+    .globe-wrap { width: 146px; height: 146px; }
+    #globeCanvas { width: 146px; height: 146px; }
+    .globe-title { font-size: 18px; letter-spacing: 4px; }
   }
 </style>
 </head>
@@ -525,29 +252,27 @@
 <div class="overlay" id="overlay" onclick="toggleSidebar(false)"></div>
 
 <div class="app">
-  <!-- LEFT SIDEBAR -->
+  <!-- SIDEBAR -->
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="brand-orb"></div>
       <div>
         <div class="brand-name">ALICE</div>
-        <div class="brand-sub">AI COMPANION CORE</div>
+        <div class="brand-sub">FAST VOICE CORE</div>
       </div>
     </div>
 
     <div class="nav-list">
-      <button class="nav-item active" data-v="core" onclick="go('core')"><span>💠 หน้าหลัก & คุยกับอลิส</span></button>
-      <button class="nav-item" data-v="settings" onclick="go('settings')"><span>⚙️ สมอง AI & โหมดจอดับ</span></button>
+      <button class="nav-item active" data-v="core" onclick="go('core')"><span>💠 คุยกับอลิส (โหมดเร็ว)</span></button>
+      <button class="nav-item" data-v="settings" onclick="go('settings')"><span>⚙️ สมอง AI & จอดับ</span></button>
     </div>
 
     <div class="voice-widget" id="voiceWidget">
       <div class="vw-head"><span>VOICE STATUS</span><span id="vwState">STANDBY</span></div>
-      <div class="wave-bars">
-        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-      </div>
-      <button class="mic-circle" onclick="toggle5MinMic()" title="แตะเพื่อพูด (เปิดรับเสียงนาน 5 นาที)">🎤</button>
+      <div class="wave-bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <button class="mic-circle" onclick="toggle5MinMic()">🎤</button>
       <div class="mic-timer-display" id="sidebarTimer">05:00</div>
-      <div class="vw-hint">แตะเพื่อพูดต่อเนื่อง 5 นาที</div>
+      <div class="vw-hint">รับเสียงต่อเนื่อง 5 นาที</div>
     </div>
   </aside>
 
@@ -556,14 +281,12 @@
     <header class="topbar">
       <div class="tb-left">
         <button class="menu-btn" onclick="toggleSidebar(true)">☰</button>
-        <div class="sys-pill"><span class="dot-g"></span> SYSTEM STATUS • OPTIMAL</div>
+        <div class="sys-pill"><span class="dot-g"></span> NO-HISTORY • FAST MODE</div>
       </div>
-
       <div class="tb-center">
         <div class="tb-date" id="topDate">--</div>
         <div class="tb-clock" id="topClock">00:00:00</div>
       </div>
-
       <div class="tb-right">
         <button class="btn-hud" style="padding:5px 9px;font-size:12px" id="btnVoiceOut" onclick="toggleVoiceOut()">🔊</button>
         <button class="btn-hud" style="padding:5px 9px;font-size:12px" onclick="go('settings')">⚙️</button>
@@ -571,16 +294,15 @@
     </header>
 
     <div class="workspace">
-      <!-- VIEW 1: ALICE CORE & CHAT -->
+      <!-- VIEW 1: VOICE-FIRST LIVE CORE -->
       <section class="view active" id="view-core">
         <div class="hero-grid">
-          <!-- Left Hero: Neural Globe + Lock-Screen Service Control -->
           <div class="panel globe-card">
-            <div class="globe-wrap" onclick="toggle5MinMic()" title="แตะที่ลูกโลกเพื่อเปิดไมค์ 5 นาที">
-              <canvas id="globeCanvas" width="220" height="220"></canvas>
+            <div class="globe-wrap" onclick="toggle5MinMic()" title="แตะเพื่อพูด 5 นาที">
+              <canvas id="globeCanvas" width="210" height="210"></canvas>
               <div class="globe-overlay">
                 <div class="globe-title">ALICE</div>
-                <div class="globe-sub">AI CORE v2.0</div>
+                <div class="globe-sub">AI CORE v2.1</div>
                 <div class="globe-timer" id="globeTimer">TAP TO SPEAK</div>
               </div>
             </div>
@@ -590,106 +312,100 @@
                 🔒 เปิดโหมดคุยตอนจอดับ / ล็อคจอ
               </button>
               <button class="btn-hud" id="btnWakeToggle" onclick="cycleBgMode()">
-                🎙️ โหมดจอดับ: <span id="bgModeLbl">พูดปลุกด้วยคำว่า "อลิส"</span>
+                🎙️ โหมดจอดับ: <span id="bgModeLbl">พูดปลุก "อลิส"</span>
               </button>
             </div>
 
             <div class="mini-stats">
               <div class="ms-box"><div class="ms-v" id="stBat">--%</div><div class="ms-k">BATTERY</div></div>
               <div class="ms-box"><div class="ms-v" id="stRam">--</div><div class="ms-k">FREE RAM</div></div>
-              <div class="ms-box"><div class="ms-v" id="stAi">LOCAL</div><div class="ms-k">AI BRAIN</div></div>
+              <div class="ms-box"><div class="ms-v" id="stAi">READY</div><div class="ms-k">AI BRAIN</div></div>
             </div>
           </div>
 
-          <!-- Right: Live Chat Console -->
-          <div class="panel chat-panel">
-            <div class="panel-hd">
-              <span>💬 ALICE CONVERSATION CORE</span>
-              <button class="btn-hud" style="padding:3px 8px;font-size:11px" onclick="clearChat()">ล้างแชท</button>
+          <!-- RAM-ONLY LIVE CONVERSATION STAGE -->
+          <div class="panel live-panel">
+            <div class="status-banner">
+              <span id="liveStatusText">✨ อลิสพร้อมคุยแล้วค่ะ (ไม่เก็บประวัติแชทเพื่อความเร็วสูงสุด)</span>
+              <button class="btn-hud danger" id="btnStopSpeakTop" style="padding:4px 10px;font-size:11.5px;display:none" onclick="stopSpeak()">⏹️ หยุดพูด</button>
             </div>
 
-            <div class="chat-log" id="chatLog"></div>
+            <div class="speech-stage">
+              <div class="stage-card you" id="lastUserCard" style="display:none">
+                <div class="stage-lbl">YOU</div>
+                <div id="lastUserText"></div>
+              </div>
+
+              <div class="stage-card alice">
+                <div class="stage-lbl">ALICE</div>
+                <div id="lastAliceText">สวัสดีค่ะ พร้อมคุยเป็นเพื่อนแล้วนะคะ กดปุ่มไมค์เพื่อพูดคุยได้นานต่อเนื่อง 5 นาที หรือพูดว่า "หยุด" / "พอแล้ว" ตอนอลิสเล่าเรื่องอยู่ได้ทันทีค่ะ</div>
+              </div>
+            </div>
+
             <div class="live-partial" id="livePartial"></div>
 
             <div class="input-row">
-              <button class="btn-hud warn" id="btnMicInline" onclick="toggle5MinMic()" title="เปิดไมค์รับเสียง 5 นาที">🎤 <span id="inlineTimer">5:00</span></button>
-              <input class="inp" id="chatInput" placeholder="พิมพ์หรือพูดคุยกับอลิสได้ทุกเรื่อง..." onkeydown="if(event.key==='Enter') submitChat()">
+              <button class="btn-hud warn" onclick="toggle5MinMic()">🎤 <span id="inlineTimer">5:00</span></button>
+              <input class="inp" id="chatInput" placeholder="พิมพ์หรือพูดคุยกับอลิส..." onkeydown="if(event.key==='Enter') submitChat()">
               <button class="btn-hud primary" onclick="submitChat()">ส่ง</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- VIEW 2: SETTINGS (AI Brain, Human Voice, Lock-Screen & Battery) -->
+      <!-- VIEW 2: SETTINGS -->
       <section class="view" id="view-settings">
         <div class="grid-2">
           <div class="panel">
-            <div class="panel-hd"><span>🧠 สมอง AI จริง (GROQ ฟรี / OPENROUTER / GEMINI)</span></div>
-
+            <div class="panel-hd"><span>🧠 สมอง AI (ดึงคีย์เดิมจาก V1 ให้อัตโนมัติ)</span></div>
             <div class="field">
               <label>ชื่อที่ให้อลิสเรียกคุณ</label>
               <input class="inp" id="cfgName" placeholder="เช่น คุณอุดมศักดิ์ หรือ พี่">
             </div>
-
             <div class="field">
-              <label>API Key (แนะนำ Groq ฟรี 100% ไม่ต้องผูกบัตร)</label>
-              <input class="inp" id="cfgKey" type="password" placeholder="gsk_... (Groq) หรือ sk-or-... หรือ AQ./AIza">
-              <div class="hint">• <b>gsk_...</b> = Groq ฟรี ไม่ต้องผูกบัตร (ขอที่ console.groq.com/keys)<br>• <b>sk-or-...</b> = OpenRouter ฟรี<br>• <b>AQ. / AIza...</b> = Google Gemini</div>
+              <label>API Key (แนะนำ Groq ฟรี gsk_... ไม่ต้องผูกบัตร)</label>
+              <input class="inp" id="cfgKey" type="password" placeholder="gsk_... หรือ sk-or-... หรือ AQ./AIza">
             </div>
-
             <div class="field">
               <label>โมเดล AI</label>
               <select class="inp" id="cfgModel">
                 <option value="auto">อัตโนมัติตามคีย์ (แนะนำ)</option>
                 <option value="openai/gpt-oss-120b">Groq: GPT-OSS 120B (ฟรี ฉลาดมาก)</option>
-                <option value="openai/gpt-oss-20b">Groq: GPT-OSS 20B (ฟรี เร็วมาก)</option>
+                <option value="openai/gpt-oss-20b">Groq: GPT-OSS 20B (ฟรี ตอบเร็วสุด)</option>
                 <option value="openrouter/free">OpenRouter: Free Auto</option>
                 <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
               </select>
             </div>
-
-            <div class="llm-grid">
-              <div class="llm-chip" id="chipGroq"><b>Groq Free</b><div class="llm-st">Standby</div></div>
-              <div class="llm-chip" id="chipOr"><b>OpenRouter</b><div class="llm-st">Standby</div></div>
-              <div class="llm-chip" id="chipGem"><b>Gemini</b><div class="llm-st">Standby</div></div>
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn-hud primary" onclick="saveSettings()">💾 บันทึกการตั้งค่า</button>
-              <button class="btn-hud" onclick="testApi()">🔌 ทดสอบสมอง AI</button>
+              <button class="btn-hud" onclick="testApi()">🔌 ทดสอบ API</button>
             </div>
             <div id="apiTestOut" class="hint" style="margin-top:8px;color:var(--cyan)"></div>
           </div>
 
           <div class="panel">
-            <div class="panel-hd"><span>🎙️ เสียงพูดธรรมชาติ & โหมดหน้าจอล็อค Android</span></div>
-
+            <div class="panel-hd"><span>🎙️ เสียงธรรมชาติ & โหมดหน้าจอล็อค</span></div>
             <div class="field">
-              <label>โหมดการทำงานเมื่อปิด/ล็อคหน้าจอ</label>
+              <label>โหมดตอนปิด/ล็อคหน้าจอ</label>
               <select class="inp" id="cfgBgMode">
-                <option value="wakeword">พูดปลุกด้วยคำว่า "อลิส" ตอนจอดับ (Wake-Word)</option>
-                <option value="continuous">คุยต่อเนื่องตลอดเวลาตอนจอดับ (ไม่ต้องพูดคำปลุก)</option>
+                <option value="wakeword">พูดปลุกด้วยคำว่า "อลิส" ตอนจอดับ</option>
+                <option value="continuous">คุยต่อเนื่องตลอดเวลาตอนจอดับ</option>
               </select>
             </div>
-
             <div class="field">
-              <label>ความเร็วเสียงพูดอลิส: <span id="rateVal">0.98</span>x</label>
+              <label>ความเร็วเสียงพูด: <span id="rateVal">0.98</span>x</label>
               <input id="cfgRate" type="range" min="0.8" max="1.25" step="0.02" value="0.98" oninput="document.getElementById('rateVal').textContent=this.value">
             </div>
-
             <div class="field">
-              <label>ความนุ่มนวลโทนเสียง (Pitch): <span id="pitchVal">1.08</span></label>
+              <label>โทนเสียง (Pitch): <span id="pitchVal">1.08</span></label>
               <input id="cfgPitch" type="range" min="0.85" max="1.30" step="0.02" value="1.08" oninput="document.getElementById('pitchVal').textContent=this.value">
             </div>
-
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">
-              <button class="btn-hud" onclick="testVoice()">🔊 ทดสอบเสียงพูดอลิส (แบบธรรมชาติ)</button>
-              <button class="btn-hud warn" onclick="requestBatteryExemption()">🔋 ปิดการจำกัดแบตเตอรี่ (ให้คุยตอนจอดับไม่หลุด)</button>
+              <button class="btn-hud" onclick="testVoice()">🔊 ทดสอบเสียงพูดอลิส</button>
+              <button class="btn-hud warn" id="btnBattery" onclick="requestBatteryExemption()">🔋 ปิดการจำกัดแบตเตอรี่ (ให้โหมดจอดับไม่หลุด)</button>
               <button class="btn-hud" onclick="go('core')">← กลับหน้าหลัก</button>
             </div>
-            <div class="hint" style="margin-top:8px">
-              เคล็ดลับ: คุณสามารถลากแถบตั้งค่าด่วน (Quick Settings) บนหน้าจอล็อคลงมา แล้วเพิ่มปุ่มลัด <b>"คุยกับอลิส"</b> เพื่อแตะเริ่มคุยได้ทันทีโดยไม่ต้องปลดล็อคเครื่องครับ
-            </div>
+            <div class="hint" style="margin-top:8px">เมื่อปิดการจำกัดแบตเตอรี่สำเร็จ ปุ่มด้านบนจะเปลี่ยนเป็น <b>สีเขียว</b> อัตโนมัติครับ</div>
           </div>
         </div>
       </section>
@@ -700,6 +416,7 @@
       <button class="talk-pill" id="talkPill" onclick="toggle5MinMic()">
         <span>〰️</span><span id="talkTxt">TALK TO ALICE (5:00)</span><span>〰️</span>
       </button>
+      <button class="btn-hud danger" id="btnStopDock" style="padding:9px 14px;border-radius:99px;display:none" onclick="stopSpeak()">⏹️ หยุด</button>
     </footer>
   </main>
 </div>
@@ -707,7 +424,6 @@
 <script>
   const isNative = typeof window.AndroidNative !== 'undefined';
   const K_CFG = 'alice_v2_cfg';
-  const K_CHAT = 'alice_v2_chat';
 
   let cfg = {
     userName: 'คุณอุดมศักดิ์',
@@ -719,18 +435,25 @@
     pitch: 1.08
   };
 
-  let chats = [];
+  // In-memory ONLY (zero disk chat history -> ultra fast)
+  let shortContext = [];
   let callbacks = {};
   let bgRunning = false;
+  let isSpeakingNow = false;
   let micActive = false;
   let micRemainingSec = 300;
   let micCountdownHandle = null;
   let webRecognition = null;
 
+  const STOP_CMD_REGEX = /^(หยุด|หยุดพูด|พอแล้ว|พอแค่นี้|เงียบ|เงียบก่อน|อลิส\s*หยุด|อลิซ\s*หยุด|stop|quiet|shut up)$/i;
+  const STOP_CONTAINS_REGEX = /(หยุดพูด|อลิส\s*หยุด|อลิซ\s*หยุด|พอแล้วนะ|หยุดก่อน|หยุดเล่า)/i;
+
   function init() {
+    loadConfigWithAutoMigration();
+    // Clean up legacy v1/v2 chat history from storage for speed
     try {
-      cfg = { ...cfg, ...JSON.parse(localStorage.getItem(K_CFG) || '{}') };
-      chats = JSON.parse(localStorage.getItem(K_CHAT) || '[]');
+      localStorage.removeItem('alice_chat_v1');
+      localStorage.removeItem('alice_v2_chat');
     } catch (e) {}
 
     syncConfigToNative();
@@ -739,30 +462,40 @@
     setInterval(updateClock, 1000);
     refreshTelemetry();
     setInterval(refreshTelemetry, 10000);
+    refreshBatteryBtn();
     startGlobe();
 
-    if (chats.length === 0) {
-      addMsg('alice', `สวัสดีค่ะ ${cfg.userName} อลิสพร้อมคุยเป็นเพื่อนแล้วนะคะ กดปุ่มไมค์เพื่อพูดคุยได้นานต่อเนื่องครั้งละ 5 นาที หรือกดเปิดโหมดคุยตอนจอดับได้เลยค่ะ`);
-    } else {
-      renderChat();
+    if (isNative && AndroidNative.isBackgroundServiceRunning) {
+      try { updateBgUi(AndroidNative.isBackgroundServiceRunning()); } catch (e) {}
     }
+  }
 
-    if (isNative && AndroidNative.syncHistoryFromService) {
-      try {
-        const synced = AndroidNative.syncHistoryFromService();
-        if (synced && synced.length > 2) {
-          const parsed = JSON.parse(synced);
-          if (Array.isArray(parsed) && parsed.length > chats.length) {
-            chats = parsed.slice(-80);
-            localStorage.setItem(K_CHAT, JSON.stringify(chats));
-            renderChat();
-          }
+  function loadConfigWithAutoMigration() {
+    try {
+      const v2Raw = localStorage.getItem(K_CFG);
+      const v1Raw = localStorage.getItem('alice_cfg_v1');
+      const v1 = v1Raw ? JSON.parse(v1Raw) : null;
+      const v2 = v2Raw ? JSON.parse(v2Raw) : null;
+
+      if (v2) cfg = { ...cfg, ...v2 };
+      else if (v1) cfg = { ...cfg, ...v1 };
+
+      // Guarantee API key migration from v1 -> v2 if v2 is blank
+      if ((!cfg.apiKey || cfg.apiKey.trim().length < 5) && v1 && v1.apiKey && v1.apiKey.trim().length >= 5) {
+        cfg.apiKey = v1.apiKey.trim();
+        if (!cfg.userName && v1.userName) cfg.userName = v1.userName;
+      }
+
+      // Also check Native SharedPreferences backup if JS storage is blank
+      if ((!cfg.apiKey || cfg.apiKey.trim().length < 5) && isNative && AndroidNative.getSavedApiKey) {
+        const nativeKey = AndroidNative.getSavedApiKey();
+        if (nativeKey && nativeKey.trim().length >= 5) {
+          cfg.apiKey = nativeKey.trim();
         }
-        if (AndroidNative.isBackgroundServiceRunning) {
-          updateBgUi(AndroidNative.isBackgroundServiceRunning());
-        }
-      } catch (e) {}
-    }
+      }
+
+      localStorage.setItem(K_CFG, JSON.stringify(cfg));
+    } catch (e) {}
   }
 
   function syncConfigToNative() {
@@ -780,23 +513,10 @@
     document.getElementById('cfgPitch').value = cfg.pitch;
     document.getElementById('rateVal').textContent = cfg.rate;
     document.getElementById('pitchVal').textContent = cfg.pitch;
-
     document.getElementById('btnVoiceOut').textContent = cfg.voiceOn ? '🔊' : '🔇';
-    document.getElementById('bgModeLbl').textContent = cfg.bgMode === 'wakeword' ? 'พูดปลุกด้วยคำว่า "อลิส"' : 'คุยต่อเนื่องตลอดเวลา';
-
-    const prov = detectProvider(cfg.apiKey);
-    const hasKey = cfg.apiKey.trim().length > 10;
-    document.getElementById('stAi').textContent = hasKey ? prov.toUpperCase() : 'NO KEY';
-    setChip('chipGroq', hasKey && prov === 'groq', hasKey && prov === 'groq' ? 'Connected' : 'Standby');
-    setChip('chipOr', hasKey && prov === 'openrouter', hasKey && prov === 'openrouter' ? 'Connected' : 'Standby');
-    setChip('chipGem', hasKey && prov === 'gemini', hasKey && prov === 'gemini' ? 'Connected' : 'Standby');
-  }
-
-  function setChip(id, on, text) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.classList.toggle('on', on);
-    el.querySelector('.llm-st').textContent = text;
+    document.getElementById('bgModeLbl').textContent = cfg.bgMode === 'wakeword' ? 'พูดปลุก "อลิส"' : 'คุยต่อเนื่องตลอด';
+    const hasKey = cfg.apiKey && cfg.apiKey.trim().length > 10;
+    document.getElementById('stAi').textContent = hasKey ? detectProvider(cfg.apiKey).toUpperCase() : 'NO KEY';
   }
 
   function saveSettings() {
@@ -809,7 +529,7 @@
     localStorage.setItem(K_CFG, JSON.stringify(cfg));
     syncConfigToNative();
     applyUI();
-    speak(`บันทึกเรียบร้อยแล้วค่ะ ${cfg.userName} มาคุยกันต่อได้เลยนะคะ`);
+    speak(`บันทึกเรียบร้อยแล้วค่ะ ${cfg.userName}`);
     go('core');
   }
 
@@ -825,6 +545,7 @@
     document.getElementById('view-' + viewId).classList.add('active');
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.v === viewId));
     toggleSidebar(false);
+    if (viewId === 'settings') refreshBatteryBtn();
   }
 
   function toggleSidebar(open) {
@@ -851,13 +572,33 @@
     document.getElementById('stRam').textContent = 'OK';
   }
 
-  /* ============================================================
-     5-MINUTE CONTINUOUS MIC SESSION (NO EARLY CUTOFF)
-     ============================================================ */
+  function refreshBatteryBtn() {
+    if (isNative && AndroidNative.isIgnoringBatteryOptimizations) {
+      try { setBatteryUi(AndroidNative.isIgnoringBatteryOptimizations()); } catch (e) {}
+    }
+  }
+
+  function setBatteryUi(isIgnored) {
+    const btn = document.getElementById('btnBattery');
+    if (!btn) return;
+    if (isIgnored) {
+      btn.classList.remove('warn');
+      btn.classList.add('green');
+      btn.textContent = '🟢 ปิดการจำกัดแบตเตอรี่เรียบร้อยแล้ว (พร้อมจอดับ)';
+    } else {
+      btn.classList.remove('green');
+      btn.classList.add('warn');
+      btn.textContent = '🔋 ปิดการจำกัดแบตเตอรี่ (ให้โหมดจอดับไม่หลุด)';
+    }
+  }
+
+  window.onNativeBatteryStatus = function(isIgnored) {
+    setBatteryUi(!!isIgnored);
+  };
+
+  /* 5-MIN CONTINUOUS MIC */
   function fmtTime(sec) {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
   }
 
   function renderMicTimer() {
@@ -865,21 +606,18 @@
     document.getElementById('sidebarTimer').textContent = str;
     document.getElementById('inlineTimer').textContent = str;
     document.getElementById('globeTimer').textContent = micActive ? `LISTENING • ${str}` : 'TAP TO SPEAK';
-    document.getElementById('talkTxt').textContent = micActive ? `กำลังฟัง... (${str}) แตะเพื่อหยุด` : 'TALK TO ALICE (5:00)';
+    document.getElementById('talkTxt').textContent = micActive ? `กำลังฟัง (${str}) แตะหยุด` : 'TALK TO ALICE (5:00)';
   }
 
   function toggle5MinMic() {
-    if (micActive) {
-      stop5MinMic();
-    } else {
-      start5MinMic();
-    }
+    if (micActive) stop5MinMic();
+    else start5MinMic();
   }
 
   function start5MinMic() {
     stopSpeak();
     micActive = true;
-    micRemainingSec = 300; // 5 minutes
+    micRemainingSec = 300;
     document.getElementById('voiceWidget').classList.add('active');
     document.getElementById('talkPill').classList.add('listening');
     document.getElementById('vwState').textContent = 'LISTENING';
@@ -889,16 +627,13 @@
     micCountdownHandle = setInterval(() => {
       micRemainingSec--;
       renderMicTimer();
-      if (micRemainingSec <= 0) {
-        stop5MinMic();
-      }
+      if (micRemainingSec <= 0) stop5MinMic();
     }, 1000);
 
     if (isNative && AndroidNative.startContinuousMicSession) {
       AndroidNative.startContinuousMicSession(300);
       return;
     }
-
     startWebSpeechLoop();
   }
 
@@ -911,75 +646,77 @@
     document.getElementById('livePartial').textContent = '';
     micRemainingSec = 300;
     renderMicTimer();
-
-    if (isNative && AndroidNative.stopContinuousMicSession) {
-      AndroidNative.stopContinuousMicSession();
-    }
-    if (webRecognition) {
-      try { webRecognition.stop(); } catch (e) {}
-      webRecognition = null;
-    }
+    if (isNative && AndroidNative.stopContinuousMicSession) AndroidNative.stopContinuousMicSession();
+    if (webRecognition) { try { webRecognition.stop(); } catch (e) {} webRecognition = null; }
   }
 
   function startWebSpeechLoop() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      stop5MinMic();
-      addMsg('alice', 'หน้าพรีวิวเบราว์เซอร์นี้ไม่รองรับไมค์ต่อเนื่องค่ะ แต่บนแอป Android APK ไมค์จะเปิดรอรับเสียงได้นานเต็ม 5 นาทีโดยไม่ตัดเลยนะคะ');
-      return;
-    }
+    if (!SR) { stop5MinMic(); return; }
     const rec = new SR();
     webRecognition = rec;
     rec.lang = 'th-TH';
     rec.interimResults = true;
-    rec.continuous = false;
     rec.onresult = (e) => {
-      let interim = '', finalTxt = '';
+      let interim = '', fin = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) finalTxt += e.results[i][0].transcript;
+        if (e.results[i].isFinal) fin += e.results[i][0].transcript;
         else interim += e.results[i][0].transcript;
       }
       document.getElementById('livePartial').textContent = interim ? `🎤 "${interim}..."` : '';
-      if (finalTxt.trim()) {
+      if (fin.trim()) {
         document.getElementById('livePartial').textContent = '';
-        sendMsg(finalTxt.trim());
+        handleIncomingSpeech(fin.trim());
       }
     };
-    rec.onend = () => {
-      if (micActive && micRemainingSec > 0) {
-        setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 350);
-      }
-    };
-    rec.onerror = () => {
-      if (micActive && micRemainingSec > 0) {
-        setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 800);
-      }
-    };
+    rec.onend = () => { if (micActive && micRemainingSec > 0) setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 350); };
+    rec.onerror = () => { if (micActive && micRemainingSec > 0) setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 800); };
     try { rec.start(); } catch (e) {}
   }
 
-  /* Native callbacks from Kotlin */
+  function isStopCommand(text) {
+    const t = (text || '').trim();
+    return STOP_CMD_REGEX.test(t) || (t.length <= 24 && STOP_CONTAINS_REGEX.test(t));
+  }
+
+  function handleIncomingSpeech(text) {
+    if (isStopCommand(text)) {
+      stopSpeak();
+      showStage('alice', 'หยุดพูดให้แล้วค่ะ มีอะไรให้ช่วยต่อบอกอลิสได้เลยนะคะ');
+      document.getElementById('liveStatusText').textContent = '⏹️ หยุดพูดตามคำสั่งแล้วค่ะ';
+      return;
+    }
+    sendMsg(text);
+  }
+
+  /* Native callbacks */
   window.onNativePartialSpeech = function(text) {
     document.getElementById('livePartial').textContent = text ? `🎤 "${text}..."` : '';
+    if (isSpeakingNow && isStopCommand(text)) {
+      stopSpeak();
+      document.getElementById('liveStatusText').textContent = '⏹️ หยุดพูดตามคำสั่งเสียงแล้วค่ะ';
+    }
   };
-
   window.onNativeFinalSpeech = function(text) {
     document.getElementById('livePartial').textContent = '';
-    if (text && text.trim()) sendMsg(text.trim());
+    if (text && text.trim()) handleIncomingSpeech(text.trim());
   };
-
-  window.onNativeMicSessionEnded = function() {
-    if (micActive) stop5MinMic();
+  window.onNativeMicSessionEnded = function() { if (micActive) stop5MinMic(); };
+  window.onNativeBgStateChanged = function(running) { updateBgUi(running); };
+  window.onNativeBgStatusText = function(txt) {
+    if (txt) document.getElementById('liveStatusText').textContent = txt;
   };
-
-  window.onNativeBgStateChanged = function(running) {
-    updateBgUi(running);
+  window.onNativeSpeakingState = function(speaking) {
+    isSpeakingNow = !!speaking;
+    document.getElementById('btnStopSpeakTop').style.display = isSpeakingNow ? 'inline-flex' : 'none';
+    document.getElementById('btnStopDock').style.display = isSpeakingNow ? 'inline-flex' : 'none';
+    if (isSpeakingNow) {
+      document.getElementById('liveStatusText').textContent = '🔊 อลิสกำลังพูด... (พูดว่า "หยุด" หรือแตะปุ่มหยุดได้ทันที)';
+    }
   };
-
   window.onNativeConversationEvent = function(sender, text) {
-    addMsg(sender, text);
+    showStage(sender, text);
   };
-
   window.onNativeApiResult = function(cbId, resJson, errMsg) {
     if (callbacks[cbId]) {
       const fn = callbacks[cbId];
@@ -988,15 +725,14 @@
     }
   };
 
-  /* BACKGROUND FOREGROUND SERVICE (LOCK SCREEN MODE) */
   function toggleBackgroundService() {
     syncConfigToNative();
     if (!isNative || !AndroidNative.toggleBackgroundService) {
-      alert('โหมดคุยตอนหน้าจอดับ / ล็อคหน้าจอ (Foreground Service) จะทำงานบนแอป Android APK จริงครับ');
+      alert('โหมดจอดับทำงานบนแอป Android APK จริงครับ');
       return;
     }
     if (!cfg.apiKey || cfg.apiKey.trim().length < 10) {
-      alert('กรุณาใส่ API Key ฟรี (Groq / OpenRouter / Gemini) ในหน้าตั้งค่าก่อนเปิดโหมดจอดับครับ');
+      alert('กรุณาใส่ API Key ในหน้าตั้งค่าก่อนเปิดโหมดจอดับครับ');
       go('settings');
       return;
     }
@@ -1006,20 +742,20 @@
   function updateBgUi(running) {
     bgRunning = !!running;
     const btn = document.getElementById('btnBgService');
-    btn.classList.toggle('active-bg', bgRunning);
+    btn.classList.toggle('green', bgRunning);
     btn.classList.toggle('primary', !bgRunning);
-    btn.textContent = bgRunning ? '🟢 โหมดจอดับทำงานอยู่ (แตะเพื่อปิด)' : '🔒 เปิดโหมดคุยตอนจอดับ / ล็อคจอ';
+    btn.textContent = bgRunning ? '🟢 โหมดจอดับกำลังทำงาน (แตะเพื่อปิด)' : '🔒 เปิดโหมดคุยตอนจอดับ / ล็อคจอ';
   }
 
   function requestBatteryExemption() {
     if (isNative && AndroidNative.requestIgnoreBatteryOptimizations) {
       AndroidNative.requestIgnoreBatteryOptimizations();
     } else {
-      alert('ปุ่มนี้จะเปิดหน้าตั้งค่าแบตเตอรี่บนมือถือ Android เพื่อไม่ให้ระบบปิดแอปอลิสตอนหน้าจอดับครับ');
+      alert('ปุ่มนี้จะเปิดหน้าตั้งค่าแบตเตอรี่บนมือถือ Android ครับ');
     }
   }
 
-  /* HUMAN-LIKE TTS */
+  /* TTS */
   function toggleVoiceOut() {
     cfg.voiceOn = !cfg.voiceOn;
     localStorage.setItem(K_CFG, JSON.stringify(cfg));
@@ -1030,6 +766,7 @@
 
   function speak(text) {
     if (!cfg.voiceOn || !text) return;
+    window.onNativeSpeakingState(true);
     if (isNative && AndroidNative.speak) {
       AndroidNative.speak(text, cfg.rate, cfg.pitch);
       return;
@@ -1040,43 +777,30 @@
       u.lang = /[ก-๙]/.test(text) ? 'th-TH' : 'en-US';
       u.rate = cfg.rate;
       u.pitch = cfg.pitch;
+      u.onend = () => window.onNativeSpeakingState(false);
+      u.onerror = () => window.onNativeSpeakingState(false);
       window.speechSynthesis.speak(u);
     }
   }
 
   function stopSpeak() {
+    window.onNativeSpeakingState(false);
     if (isNative && AndroidNative.stopSpeaking) AndroidNative.stopSpeaking();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }
 
   function testVoice() {
-    speak(`สวัสดีค่ะ ${cfg.userName} นี่คือเสียงของอลิสนะคะ ตอนนี้อลิสปรับจังหวะการพูดให้เป็นธรรมชาติและนุ่มนวลที่สุดแล้วค่ะ มีอะไรอยากคุยบอกอลิสได้เลยนะ`);
+    speak(`สวัสดีค่ะ ${cfg.userName} เสียงของอลิสปรับให้พูดลื่นไหลเป็นธรรมชาติแล้วค่ะ ถ้าอยากให้อลิสหยุดพูดแค่บอกคำว่าหยุดได้ทันทีนะคะ`);
   }
 
-  /* CHAT & REAL AI BRAIN */
-  function addMsg(sender, text) {
-    chats.push({ sender, text, ts: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) });
-    if (chats.length > 80) chats = chats.slice(-80);
-    localStorage.setItem(K_CHAT, JSON.stringify(chats));
-    renderChat();
-  }
-
-  function renderChat() {
-    const el = document.getElementById('chatLog');
-    el.innerHTML = chats.map(m => `
-      <div class="msg ${m.sender}">
-        <div class="msg-head">${m.sender === 'alice' ? 'ALICE' : cfg.userName.toUpperCase()} • ${m.ts}</div>
-        <div>${esc(m.text)}</div>
-      </div>
-    `).join('');
-    el.scrollTop = el.scrollHeight;
-  }
-
-  function clearChat() {
-    chats = [];
-    localStorage.removeItem(K_CHAT);
-    if (isNative && AndroidNative.clearNativeHistory) AndroidNative.clearNativeHistory();
-    addMsg('alice', `ล้างประวัติแชทให้แล้วค่ะ ${cfg.userName} มาคุยเรื่องใหม่กันนะคะ`);
+  /* FAST IN-MEMORY CONVERSATION */
+  function showStage(sender, text) {
+    if (sender === 'user') {
+      document.getElementById('lastUserCard').style.display = 'block';
+      document.getElementById('lastUserText').textContent = text;
+    } else {
+      document.getElementById('lastAliceText').textContent = text;
+    }
   }
 
   function submitChat() {
@@ -1084,7 +808,7 @@
     const txt = inp.value.trim();
     if (!txt) return;
     inp.value = '';
-    sendMsg(txt);
+    handleIncomingSpeech(txt);
   }
 
   function detectProvider(key) {
@@ -1094,28 +818,62 @@
     return 'gemini';
   }
 
-  function buildOpenAiMessages(sysPrompt, latest) {
-    const arr = [{ role: 'system', content: sysPrompt }];
-    for (const m of chats.slice(-12)) {
-      if (!m.text || m.text.startsWith('อลิสยังเชื่อมต่อ')) continue;
-      arr.push({ role: m.sender === 'alice' ? 'assistant' : 'user', content: m.text });
+  async function sendMsg(text) {
+    showStage('user', text);
+    if (!cfg.apiKey || cfg.apiKey.trim().length < 10) {
+      const m = `ยังไม่ได้ใส่ API Key ฟรีค่ะ ${cfg.userName} กดฟันเฟือง ⚙️ ด้านบนแล้ววางคีย์ Groq ฟรี (gsk_...) ได้เลยนะคะ`;
+      showStage('alice', m);
+      speak(m);
+      return;
     }
-    if (arr[arr.length - 1].role !== 'user') arr.push({ role: 'user', content: latest });
-    return arr;
-  }
 
-  function buildGeminiContents(latest) {
-    const raw = chats.slice(-12)
-      .filter(m => m.text && !m.text.startsWith('อลิสยังเชื่อมต่อ'))
-      .map(m => ({ role: m.sender === 'alice' ? 'model' : 'user', text: m.text }));
-    const merged = [];
-    for (const m of raw) {
-      if (merged.length === 0 && m.role === 'model') continue;
-      if (merged.length > 0 && merged[merged.length - 1].role === m.role) merged[merged.length - 1].text += '\n' + m.text;
-      else merged.push({ ...m });
+    document.getElementById('liveStatusText').textContent = '🧠 อลิสกำลังคิดคำตอบ...';
+    shortContext.push({ role: 'user', content: text });
+    if (shortContext.length > 6) shortContext = shortContext.slice(-6); // RAM-only tiny context
+
+    const sysPrompt = `คุณชื่อ "อลิส" เป็นเพื่อนสนิทผู้หญิงและผู้ช่วย AI ส่วนตัวของ "${cfg.userName}" พูดภาษาไทยด้วยภาษาพูดที่อบอุ่น เป็นธรรมชาติ เหมือนมนุษย์คุยกันจริงๆ ห้ามใช้เครื่องหมายดอกจัน (*), #, ขีด bullet หรืออีโมจิ เพราะข้อความจะถูกอ่านออกเสียงทันที`;
+    const prov = detectProvider(cfg.apiKey);
+
+    if (prov === 'groq' || prov === 'openrouter') {
+      const ep = prov === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+      const model = prov === 'groq'
+        ? (cfg.model.startsWith('openai/') ? cfg.model : 'openai/gpt-oss-120b')
+        : 'openrouter/free';
+      const msgs = [{ role: 'system', content: sysPrompt }, ...shortContext];
+      let r = await callCompat(ep, cfg.apiKey, model, msgs);
+      if (!r.ok && prov === 'groq' && model !== 'openai/gpt-oss-20b') {
+        r = await callCompat(ep, cfg.apiKey, 'openai/gpt-oss-20b', msgs);
+      }
+      if (!r.ok) {
+        showStage('alice', `อลิสเชื่อมต่อไม่ได้ชั่วคราวค่ะ: ${r.error}`);
+        document.getElementById('liveStatusText').textContent = '⚠️ เชื่อมต่อ AI ไม่สำเร็จ';
+        return;
+      }
+      shortContext.push({ role: 'assistant', content: r.text });
+      showStage('alice', r.text);
+      speak(r.text);
+      return;
     }
-    if (merged.length === 0 || merged[merged.length - 1].role !== 'user') merged.push({ role: 'user', text: latest });
-    return merged.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+
+    // Gemini fallback
+    const gModel = cfg.model.startsWith('gemini') ? cfg.model : 'gemini-2.5-flash';
+    const payload = {
+      system_instruction: { parts: [{ text: sysPrompt }] },
+      contents: [{ role: 'user', parts: [{ text }] }]
+    };
+    if (isNative && AndroidNative.postGeminiApi) {
+      const id = 'g_' + Date.now();
+      callbacks[id] = (res, err) => {
+        if (err) { showStage('alice', `อลิสเชื่อมต่อ Gemini ไม่ได้ค่ะ: ${err}`); return; }
+        try {
+          const d = JSON.parse(res);
+          const reply = d?.candidates?.[0]?.content?.parts?.[0]?.text || 'ขอโทษนะคะ อลิสไม่ได้รับคำตอบ';
+          showStage('alice', reply);
+          speak(reply);
+        } catch (e) { showStage('alice', 'อ่านคำตอบไม่ได้ค่ะ'); }
+      };
+      AndroidNative.postGeminiApi(cfg.apiKey, gModel, JSON.stringify(payload), id);
+    }
   }
 
   async function callCompat(endpoint, key, model, messages) {
@@ -1144,174 +902,71 @@
       if (res.ok && d?.choices?.[0]?.message?.content) return { ok: true, text: d.choices[0].message.content };
       return { ok: false, error: d?.error?.message || ('HTTP ' + res.status) };
     } catch (e) {
-      return { ok: false, error: 'หน้าพรีวิวบล็อกการเชื่อม API แต่บนแอป Android APK ใช้งานได้ปกติค่ะ' };
+      return { ok: false, error: 'หน้าพรีวิวบล็อก API แต่บนแอป Android APK ใช้งานได้ปกติค่ะ' };
     }
-  }
-
-  async function sendMsg(text) {
-    addMsg('user', text);
-    if (!cfg.apiKey || cfg.apiKey.trim().length < 10) {
-      const msg = `อลิสได้ยินแล้วค่ะ ${cfg.userName} แต่ตอนนี้ยังไม่ได้ใส่ API Key ฟรีเลย แตะฟันเฟือง ⚙️ มุมขวาบนเพื่อวางคีย์ Groq ฟรี (gsk_...) แล้วมาคุยกันได้ทุกเรื่องเลยนะคะ`;
-      addMsg('alice', msg);
-      speak(msg);
-      return;
-    }
-
-    const sysPrompt = `คุณชื่อ "อลิส" เป็นเพื่อนสนิทผู้หญิงและผู้ช่วย AI ส่วนตัวของ "${cfg.userName}" พูดภาษาไทยด้วยภาษาพูดที่เป็นธรรมชาติ อบอุ่น ลื่นไหล เหมือนมนุษย์คุยกันจริงๆ ห้ามใช้เครื่องหมายดอกจัน (*), เครื่องหมาย #, ขีดรายการ bullet หรืออีโมจิ เพราะข้อความจะถูกอ่านออกเสียงทันที ตอบกระชับ ตรงประเด็น อ่อนโยน และตอบได้ทุกเรื่องที่ผู้ใช้ถาม`;
-
-    const prov = detectProvider(cfg.apiKey);
-    if (prov === 'groq') {
-      const ep = 'https://api.groq.com/openai/v1/chat/completions';
-      const msgs = buildOpenAiMessages(sysPrompt, text);
-      const m1 = cfg.model.startsWith('openai/') ? cfg.model : 'openai/gpt-oss-120b';
-      let r = await callCompat(ep, cfg.apiKey, m1, msgs);
-      if (!r.ok && m1 !== 'openai/gpt-oss-20b') r = await callCompat(ep, cfg.apiKey, 'openai/gpt-oss-20b', msgs);
-      if (!r.ok) { addMsg('alice', `อลิสยังเชื่อมต่อ Groq ไม่สำเร็จค่ะ: ${r.error}`); return; }
-      addMsg('alice', r.text);
-      speak(r.text);
-      return;
-    }
-
-    if (prov === 'openrouter') {
-      const r = await callCompat('https://openrouter.ai/api/v1/chat/completions', cfg.apiKey, 'openrouter/free', buildOpenAiMessages(sysPrompt, text));
-      if (!r.ok) { addMsg('alice', `อลิสยังเชื่อมต่อ OpenRouter ไม่สำเร็จค่ะ: ${r.error}`); return; }
-      addMsg('alice', r.text);
-      speak(r.text);
-      return;
-    }
-
-    const gModel = cfg.model.startsWith('gemini') ? cfg.model : 'gemini-2.5-flash';
-    const payload = { system_instruction: { parts: [{ text: sysPrompt }] }, contents: buildGeminiContents(text) };
-    if (isNative && AndroidNative.postGeminiApi) {
-      const id = 'g_' + Date.now();
-      callbacks[id] = (res, err) => {
-        if (err) { addMsg('alice', `อลิสยังเชื่อมต่อ Gemini ไม่สำเร็จค่ะ: ${err}`); return; }
-        try {
-          const d = JSON.parse(res);
-          const reply = d?.candidates?.[0]?.content?.parts?.[0]?.text || 'ขอโทษนะคะ อลิสไม่ได้รับคำตอบ ลองถามใหม่อีกครั้งนะ';
-          addMsg('alice', reply);
-          speak(reply);
-        } catch (e) { addMsg('alice', 'อลิสอ่านคำตอบไม่ได้ชั่วคราวค่ะ'); }
-      };
-      AndroidNative.postGeminiApi(cfg.apiKey, gModel, JSON.stringify(payload), id);
-    } else {
-      const r = await callGeminiWeb(cfg.apiKey, gModel, payload);
-      if (!r.ok) { addMsg('alice', `อลิสยังเชื่อมต่อ Gemini ไม่สำเร็จค่ะ: ${r.error}`); return; }
-      const reply = r.data?.candidates?.[0]?.content?.parts?.[0]?.text || 'ขอโทษนะคะ อลิสไม่ได้รับคำตอบ';
-      addMsg('alice', reply);
-      speak(reply);
-    }
-  }
-
-  async function callGeminiWeb(key, model, payload) {
-    const k = key.trim();
-    const list = [
-      { url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k } },
-      { url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(k)}`, headers: { 'Content-Type': 'application/json' } }
-    ];
-    let firstErr = 'Error';
-    for (const a of list) {
-      try {
-        const res = await fetch(a.url, { method: 'POST', headers: a.headers, body: JSON.stringify(payload) });
-        const d = await res.json().catch(() => ({}));
-        if (res.ok && !d.error) return { ok: true, data: d };
-        if (firstErr === 'Error') firstErr = d?.error?.message || ('HTTP ' + res.status);
-      } catch (e) {
-        return { ok: false, error: 'หน้าพรีวิวบล็อก API ภายนอก แต่บนแอป APK ทำงานได้ปกติค่ะ' };
-      }
-    }
-    return { ok: false, error: firstErr };
   }
 
   async function testApi() {
     const out = document.getElementById('apiTestOut');
     const key = document.getElementById('cfgKey').value.trim();
     if (!key) { out.textContent = '⚠️ กรุณาวาง API Key ก่อนค่ะ'; return; }
-    out.textContent = '⏳ กำลังทดสอบเชื่อมต่อ...';
+    out.textContent = '⏳ กำลังทดสอบ...';
     const prov = detectProvider(key);
-    if (prov === 'groq') {
-      const r = await callCompat('https://api.groq.com/openai/v1/chat/completions', key, 'openai/gpt-oss-120b', [{ role: 'user', content: 'สวัสดี' }]);
-      out.textContent = r.ok ? '✅ เชื่อมต่อ Groq ฟรีสำเร็จ! กด "บันทึกการตั้งค่า" ได้เลยค่ะ' : '❌ ' + r.error;
+    if (prov === 'groq' || prov === 'openrouter') {
+      const ep = prov === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+      const mdl = prov === 'groq' ? 'openai/gpt-oss-120b' : 'openrouter/free';
+      const r = await callCompat(ep, key, mdl, [{ role: 'user', content: 'สวัสดี' }]);
+      out.textContent = r.ok ? `✅ เชื่อมต่อ ${prov.toUpperCase()} ฟรีสำเร็จ! กด "บันทึกการตั้งค่า" ได้เลยค่ะ` : '❌ ' + r.error;
       return;
     }
-    if (prov === 'openrouter') {
-      const r = await callCompat('https://openrouter.ai/api/v1/chat/completions', key, 'openrouter/free', [{ role: 'user', content: 'สวัสดี' }]);
-      out.textContent = r.ok ? '✅ เชื่อมต่อ OpenRouter ฟรีสำเร็จ!' : '❌ ' + r.error;
-      return;
-    }
-    const r = await callGeminiWeb(key, 'gemini-2.5-flash', { contents: [{ role: 'user', parts: [{ text: 'สวัสดี' }] }] });
-    out.textContent = r.ok ? '✅ เชื่อมต่อ Gemini สำเร็จ!' : '❌ ' + r.error;
+    out.textContent = 'ℹ️ บันทึกคีย์ Gemini แล้ว แนะนำใช้คีย์ Groq ฟรี (gsk_...) จะเร็วและเสถียรที่สุดครับ';
   }
 
-  function esc(s) {
-    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
-  /* 3D NEURAL GLOBE CANVAS */
+  /* 3D NEURAL GLOBE */
   function startGlobe() {
     const cv = document.getElementById('globeCanvas');
     if (!cv) return;
     const ctx = cv.getContext('2d');
-    const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = 74;
+    const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = 70;
     const pts = [];
-    for (let i = 0; i < 60; i++) {
-      const phi = Math.acos(1 - 2 * (i + 0.5) / 60);
+    for (let i = 0; i < 55; i++) {
+      const phi = Math.acos(1 - 2 * (i + 0.5) / 55);
       const theta = Math.PI * (1 + Math.sqrt(5)) * i;
       pts.push({ x: Math.sin(phi) * Math.cos(theta), y: Math.cos(phi), z: Math.sin(phi) * Math.sin(theta) });
     }
     let ang = 0;
     function draw() {
       ctx.clearRect(0, 0, W, H);
-      ang += micActive ? 0.02 : 0.008;
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.strokeStyle = micActive ? 'rgba(255, 179, 0, 0.45)' : 'rgba(0, 229, 255, 0.30)';
+      ang += (micActive || isSpeakingNow) ? 0.022 : 0.008;
+      ctx.save(); ctx.translate(cx, cy);
+      ctx.strokeStyle = isSpeakingNow ? 'rgba(0, 245, 160, 0.45)' : (micActive ? 'rgba(255, 179, 0, 0.45)' : 'rgba(0, 229, 255, 0.3)');
       ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, R + 22, (R + 22) * 0.32, 0.24, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, R + 14, (R + 14) * 0.36, -0.32, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, R + 20, (R + 20) * 0.32, 0.24, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, R + 12, (R + 12) * 0.36, -0.32, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
-
       const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, R + 10);
-      grad.addColorStop(0, micActive ? 'rgba(255, 179, 0, 0.28)' : 'rgba(0, 229, 255, 0.28)');
-      grad.addColorStop(0.7, 'rgba(0, 120, 255, 0.12)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R + 10, 0, Math.PI * 2);
-      ctx.fill();
-
+      grad.addColorStop(0, isSpeakingNow ? 'rgba(0, 245, 160, 0.26)' : (micActive ? 'rgba(255, 179, 0, 0.26)' : 'rgba(0, 229, 255, 0.26)'));
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(cx, cy, R + 10, 0, Math.PI * 2); ctx.fill();
       const proj = pts.map(p => {
         const rx = p.x * Math.cos(ang) - p.z * Math.sin(ang);
         const rz = p.x * Math.sin(ang) + p.z * Math.cos(ang);
-        const scale = 230 / (230 - rz * R);
-        return { x: cx + rx * R * scale, y: cy + p.y * R * scale, z: rz };
+        const s = 220 / (220 - rz * R);
+        return { x: cx + rx * R * s, y: cy + p.y * R * s, z: rz };
       });
-
       ctx.lineWidth = 0.7;
       for (let i = 0; i < proj.length; i++) {
         for (let j = i + 1; j < proj.length; j++) {
           const d = Math.hypot(proj[i].x - proj[j].x, proj[i].y - proj[j].y);
-          if (d < 32) {
-            ctx.strokeStyle = micActive
-              ? `rgba(255, 179, 0, ${(1 - d / 32) * 0.4})`
-              : `rgba(0, 229, 255, ${(1 - d / 32) * 0.35})`;
-            ctx.beginPath();
-            ctx.moveTo(proj[i].x, proj[i].y);
-            ctx.lineTo(proj[j].x, proj[j].y);
-            ctx.stroke();
+          if (d < 30) {
+            ctx.strokeStyle = isSpeakingNow ? `rgba(0,245,160,${(1 - d / 30) * 0.4})` : (micActive ? `rgba(255,179,0,${(1 - d / 30) * 0.4})` : `rgba(0,229,255,${(1 - d / 30) * 0.35})`);
+            ctx.beginPath(); ctx.moveTo(proj[i].x, proj[i].y); ctx.lineTo(proj[j].x, proj[j].y); ctx.stroke();
           }
         }
       }
       for (const p of proj) {
-        ctx.fillStyle = micActive ? '#ffb300' : (p.z > 0 ? '#00e5ff' : 'rgba(0, 180, 255, 0.35)');
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.z > 0 ? 1.9 : 1.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = isSpeakingNow ? '#00f5a0' : (micActive ? '#ffb300' : (p.z > 0 ? '#00e5ff' : 'rgba(0,180,255,0.35)'));
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.z > 0 ? 1.9 : 1.2, 0, Math.PI * 2); ctx.fill();
       }
       requestAnimationFrame(draw);
     }

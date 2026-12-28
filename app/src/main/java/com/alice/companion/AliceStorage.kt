@@ -1,11 +1,7 @@
 package com.alice.companion
 
 import android.content.Context
-import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 data class AliceConfig(
     val userName: String = "คุณอุดมศักดิ์",
@@ -19,17 +15,42 @@ data class AliceConfig(
 
 object AliceStorage {
     private const val PREF_NAME = "alice_v2_prefs"
+    private const val LEGACY_PREF_NAME = "alice_prefs"
     private const val KEY_CFG = "cfg_json"
     private const val KEY_HISTORY = "history_json"
 
     fun saveConfigJson(context: Context, json: String) {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CFG, json).apply()
+            .edit()
+            .putString(KEY_CFG, json)
+            .remove(KEY_HISTORY)
+            .apply()
+    }
+
+    fun getSavedApiKey(context: Context): String {
+        val cfg = loadConfig(context)
+        if (cfg.apiKey.isNotBlank()) return cfg.apiKey.trim()
+
+        // Fallback check on legacy v1 SharedPreferences if present
+        return try {
+            val legacy = context.getSharedPreferences(LEGACY_PREF_NAME, Context.MODE_PRIVATE)
+            val raw = legacy.getString(KEY_CFG, null) ?: legacy.getString("config", null)
+            if (!raw.isNullOrBlank()) {
+                JSONObject(raw).optString("apiKey", "").trim()
+            } else {
+                legacy.getString("apiKey", "")?.trim() ?: ""
+            }
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     fun loadConfig(context: Context): AliceConfig {
-        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_CFG, null) ?: return AliceConfig()
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_CFG, null)
+            ?: context.getSharedPreferences(LEGACY_PREF_NAME, Context.MODE_PRIVATE).getString(KEY_CFG, null)
+            ?: return AliceConfig()
+
         return try {
             val o = JSONObject(raw)
             AliceConfig(
@@ -46,32 +67,12 @@ object AliceStorage {
         }
     }
 
-    fun appendHistory(context: Context, sender: String, text: String) {
+    fun clearLegacyHistory(context: Context) {
         try {
-            val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            val arr = JSONArray(prefs.getString(KEY_HISTORY, "[]") ?: "[]")
-            val ts = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            arr.put(JSONObject().apply {
-                put("sender", sender)
-                put("text", text)
-                put("ts", ts)
-            })
-            val trimmed = JSONArray()
-            val start = maxOf(0, arr.length() - 60)
-            for (i in start until arr.length()) {
-                trimmed.put(arr.get(i))
-            }
-            prefs.edit().putString(KEY_HISTORY, trimmed.toString()).apply()
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                .edit().remove(KEY_HISTORY).apply()
+            context.getSharedPreferences(LEGACY_PREF_NAME, Context.MODE_PRIVATE)
+                .edit().remove(KEY_HISTORY).apply()
         } catch (_: Exception) {}
-    }
-
-    fun getHistoryJson(context: Context): String {
-        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_HISTORY, "[]") ?: "[]"
-    }
-
-    fun clearHistory(context: Context) {
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_HISTORY, "[]").apply()
     }
 }
