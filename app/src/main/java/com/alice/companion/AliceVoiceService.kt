@@ -153,7 +153,7 @@ class AliceVoiceService : Service() {
 
         val statusLine = when {
             isPaused -> "หยุดรับเสียงชั่วคราว — แตะ 'คุยต่อ' เพื่อเริ่ม"
-            cfg.bgMode == "wakeword" -> "รอฟังคำปลุก "อลิส" (จอดับก็เรียกได้)"
+            cfg.bgMode == "wakeword" -> "รอฟังคำปลุก \"อลิส\" (จอดับก็เรียกได้)"
             else -> "กำลังฟังต่อเนื่อง — พูดคุยกับอลิสได้เลย"
         }
 
@@ -243,7 +243,7 @@ class AliceVoiceService : Service() {
     private fun handleSpokenText(raw: String) {
         val cfg = AliceStorage.loadConfig(this)
         val lower = raw.lowercase()
-        val wakeRegex = Regex("(เฮ้\s*)?(อลิส|อลิซ|อาลิส|alice)", RegexOption.IGNORE_CASE)
+        val wakeRegex = Regex("(เฮ้\\s*)?(อลิส|อลิซ|อาลิส|alice)", RegexOption.IGNORE_CASE)
         val hasWakeWord = wakeRegex.containsMatchIn(lower)
 
         var query = raw

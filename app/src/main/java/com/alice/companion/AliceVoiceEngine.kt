@@ -121,15 +121,15 @@ class AliceVoiceEngine(
 
     private fun cleanForSpeech(text: String): String {
         return text
-            .replace(Regex("[*#_`~>|\[\]]"), " ")
-            .replace(Regex("https?://\S+"), "ลิงก์")
-            .replace(Regex("[\uD83C-\uDBFF\uDC00-\uDFFF]+"), " ")
-            .replace(Regex("\s+"), " ")
+            .replace(Regex("[*#_`~>|\\[\\]]"), " ")
+            .replace(Regex("https?://\\S+"), "ลิงก์")
+            .replace(Regex("[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]+"), " ")
+            .replace(Regex("\\s+"), " ")
             .trim()
     }
 
     private fun splitIntoNaturalSegments(text: String): List<String> {
-        val rawParts = text.split(Regex("(?<=[.!?\n])\s+|\n+"))
+        val rawParts = text.split(Regex("(?<=[.!?\\n])\\s+|\\n+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
         val result = mutableListOf<String>()
